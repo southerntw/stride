@@ -18,14 +18,11 @@ import androidx.core.content.ContextCompat
 import com.southerntw.stride.MainActivity
 import com.southerntw.stride.R
 import com.southerntw.stride.workout.ActiveWorkout
-import com.southerntw.stride.workout.COUNTDOWN_FROM
-import com.southerntw.stride.workout.FINISH_PHRASE
-import com.southerntw.stride.workout.WorkoutClock
+import com.southerntw.stride.workout.Cue
+import com.southerntw.stride.workout.RunUpdate
 import com.southerntw.stride.workout.WorkoutConfig
-import com.southerntw.stride.workout.WorkoutPlan
+import com.southerntw.stride.workout.WorkoutRun
 import com.southerntw.stride.workout.WorkoutSession
-import com.southerntw.stride.workout.announcement
-import com.southerntw.stride.workout.ceilSeconds
 import com.southerntw.stride.workout.display
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -35,21 +32,20 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Foreground service that runs the workout: keeps time, drives the metronome, and speaks the
- * countdown and segment announcements, with the screen off or the app in the background.
+ * Foreground service that hosts a [WorkoutRun] with the screen off or the app in the background.
+ * It ticks the run and carries out its cues on the metronome and the voice coach; the run itself
+ * decides what happens when.
  */
 class WorkoutService : Service() {
   private val scope = MainScope()
-  private val clock = WorkoutClock(SystemClock::elapsedRealtime)
-  private var plan: WorkoutPlan? = null
+  private var run: WorkoutRun? = null
   private var metronome: Metronome? = null
   private var voice: VoiceCoach? = null
   private var tickJob: Job? = null
   private var wakeLock: PowerManager.WakeLock? = null
 
-  private var currentIndex = -1
-  private var lastCountdown = -1
-  private var finished = false
+  /** True once the run has finished and the service is waiting for the voice to go quiet. */
+  private var finishing = false
   private var lastNotified: Pair<String, Boolean>? = null
 
   override fun onBind(intent: Intent?): IBinder? = null
@@ -57,118 +53,72 @@ class WorkoutService : Service() {
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     when (intent?.action) {
       ACTION_START -> start(intent.toConfig())
-      ACTION_PAUSE -> pause()
-      ACTION_RESUME -> resume()
-      ACTION_SKIP -> skip()
+      ACTION_PAUSE -> carryOut(run?.pause())
+      ACTION_RESUME -> carryOut(run?.resume())
+      ACTION_SKIP -> carryOut(run?.skip())
       else -> stopWorkout()
     }
-    if (plan == null) stopSelf(startId)
+    if (run == null) stopSelf(startId)
     return START_NOT_STICKY
   }
 
   private fun start(config: WorkoutConfig) {
     teardown()
-    val newPlan = WorkoutPlan.from(config)
-    plan = newPlan
-    finished = false
-    currentIndex = -1
-    lastCountdown = -1
+    finishing = false
     lastNotified = null
-    clock.start()
-
-    val snapshot = ActiveWorkout(newPlan, 0L, isPaused = false, isFinished = false)
-    WorkoutSession.update(snapshot)
     ensureChannel()
+
+    val met = Metronome().also { it.start() }
+    metronome = met
+    voice = VoiceCoach(this) { speaking -> met.volume = if (speaking) DUCKED_VOLUME else 1f }
+
+    val newRun = WorkoutRun(config, SystemClock::elapsedRealtime)
+    run = newRun
+    val first = checkNotNull(newRun.tick())
+    WorkoutSession.update(first.workout)
     ServiceCompat.startForeground(
       this,
       NOTIFICATION_ID,
-      buildNotification(snapshot),
+      buildNotification(first.workout),
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0,
     )
 
     wakeLock =
       getSystemService(PowerManager::class.java)
         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "stride:workout")
-        .apply { acquire(newPlan.totalMs + WAKE_LOCK_MARGIN_MS) }
+        .apply { acquire(first.workout.plan.totalMs + WAKE_LOCK_MARGIN_MS) }
 
-    val met = Metronome().also { it.start() }
-    metronome = met
-    voice = VoiceCoach(this) { speaking -> met.volume = if (speaking) DUCKED_VOLUME else 1f }
-
+    carryOut(first)
     tickJob = scope.launch {
       while (isActive) {
-        tick()
         delay(TICK_MS)
+        carryOut(newRun.tick())
       }
     }
   }
 
-  private fun tick() {
-    val p = plan ?: return
-    if (finished) return
-    val position = clock.positionMs()
-    val located = p.locate(position)
-    if (located == null) {
-      complete(p)
-      return
-    }
-    if (located.index != currentIndex) enterSegment(p, located.index)
-
-    if (!clock.isPaused) {
-      val secondsLeft = ceilSeconds(located.segmentRemainingMs).toInt()
-      if (secondsLeft in 1..COUNTDOWN_FROM && secondsLeft != lastCountdown) {
-        lastCountdown = secondsLeft
-        voice?.say(secondsLeft.toString())
+  /** Plays [update]'s cues and publishes its workout. Null means the run had nothing to do. */
+  private fun carryOut(update: RunUpdate?) {
+    if (update == null) return
+    for (cue in update.cues) {
+      when (cue) {
+        is Cue.Say -> voice?.say(cue.text)
+        is Cue.Cadence -> metronome?.spm = cue.spm
+        Cue.Interrupt -> voice?.interrupt()
+        Cue.Finished -> Unit
       }
     }
-    publish(ActiveWorkout(p, position, clock.isPaused, isFinished = false))
+    publish(update.workout)
+    if (Cue.Finished in update.cues) finish()
   }
 
-  private fun enterSegment(p: WorkoutPlan, index: Int) {
-    currentIndex = index
-    lastCountdown = -1
-    val segment = p.segments[index]
-    metronome?.spm = segment.spm ?: 0
-    voice?.say(announcement(segment))
-  }
-
-  private fun pause() {
-    if (plan == null || finished) return
-    clock.pause()
-    metronome?.paused = true
-    voice?.interrupt()
-    tick()
-  }
-
-  private fun resume() {
-    if (plan == null || finished) return
-    clock.resume()
-    metronome?.paused = false
-    tick()
-  }
-
-  private fun skip() {
-    val p = plan ?: return
-    if (finished) return
-    val located = p.locate(clock.positionMs()) ?: return
-    voice?.interrupt()
-    clock.skipBy(located.segmentRemainingMs)
-    tick()
-  }
-
-  private fun complete(p: WorkoutPlan) {
-    finished = true
+  private fun finish() {
+    finishing = true
     tickJob?.cancel()
     metronome?.stop()
     metronome = null
-    publish(ActiveWorkout(p, p.totalMs, isPaused = false, isFinished = true))
     val coach = voice
-    if (coach == null) {
-      finishService()
-    } else {
-      coach.say(FINISH_PHRASE)
-      coach.whenIdle { finishService() }
-    }
+    if (coach == null) finishService() else coach.whenIdle { finishService() }
   }
 
   /** Ends the service but leaves the finished workout on screen until the user dismisses it. */
@@ -194,11 +144,11 @@ class WorkoutService : Service() {
     voice = null
     wakeLock?.let { if (it.isHeld) it.release() }
     wakeLock = null
-    plan = null
+    run = null
   }
 
   override fun onDestroy() {
-    val wasRunning = plan != null && !finished
+    val wasRunning = run != null && !finishing
     teardown()
     if (wasRunning) WorkoutSession.clear()
     scope.cancel()
