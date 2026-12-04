@@ -17,7 +17,7 @@ class Metronome {
 
   @Volatile var paused: Boolean = false
 
-  /** 0..1, lowered while the voice coach is speaking. */
+  /** 0..1: the runner's chosen level, lowered further while the voice coach is speaking. */
   @Volatile var volume: Float = 1f
 
   @Volatile private var running = false

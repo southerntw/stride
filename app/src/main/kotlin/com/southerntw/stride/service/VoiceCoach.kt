@@ -9,13 +9,19 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import java.util.Locale
+import com.southerntw.stride.workout.CueSettings
+import com.southerntw.stride.workout.VoiceMenu
 
 /**
- * Speaks countdowns and segment announcements with the system text-to-speech engine. Music from
- * other apps is ducked while it talks. All public methods must be called on the main thread.
+ * Speaks countdowns and segment announcements with the system text-to-speech engine, in the voice
+ * and at the speed chosen in [settings]. Music from other apps is ducked while it talks. All public
+ * methods must be called on the main thread.
  */
-class VoiceCoach(context: Context, private val onSpeakingChanged: (Boolean) -> Unit) {
+class VoiceCoach(
+  context: Context,
+  private val settings: CueSettings,
+  private val onSpeakingChanged: (Boolean) -> Unit,
+) {
   private val mainHandler = Handler(Looper.getMainLooper())
   private val audioManager = context.getSystemService(AudioManager::class.java)
   private val attributes =
@@ -49,10 +55,9 @@ class VoiceCoach(context: Context, private val onSpeakingChanged: (Boolean) -> U
       return
     }
     tts.setAudioAttributes(attributes)
-    val result = tts.setLanguage(Locale.getDefault())
-    if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-      tts.setLanguage(Locale.US)
-    }
+    val language = tts.useNarratorLanguage()
+    tts.useVoice(VoiceMenu.from(language.voices, settings).chosen, language)
+    tts.setSpeechRate(settings.speechRate / 100f)
     tts.setOnUtteranceProgressListener(
       object : UtteranceProgressListener() {
         override fun onStart(utteranceId: String) = Unit

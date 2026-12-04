@@ -17,6 +17,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.southerntw.stride.MainActivity
 import com.southerntw.stride.R
+import com.southerntw.stride.data.SharedPrefsCueSettingsStore
 import com.southerntw.stride.workout.ActiveWorkout
 import com.southerntw.stride.workout.Cue
 import com.southerntw.stride.workout.RunUpdate
@@ -41,6 +42,7 @@ class WorkoutService : Service() {
   private var run: WorkoutRun? = null
   private var metronome: Metronome? = null
   private var voice: VoiceCoach? = null
+  private var haptics: Haptics? = null
   private var tickJob: Job? = null
   private var wakeLock: PowerManager.WakeLock? = null
 
@@ -68,9 +70,20 @@ class WorkoutService : Service() {
     lastNotified = null
     ensureChannel()
 
-    val met = Metronome().also { it.start() }
+    val settings = SharedPrefsCueSettingsStore(this).load()
+    val level = settings.metronomeVolume / 100f
+    val met = Metronome().also {
+      it.volume = level
+      it.start()
+    }
     metronome = met
-    voice = VoiceCoach(this) { speaking -> met.volume = if (speaking) DUCKED_VOLUME else 1f }
+    voice =
+      if (settings.narratorEnabled) {
+        VoiceCoach(this, settings) { speaking -> met.volume = if (speaking) level * DUCKED_VOLUME else level }
+      } else {
+        null
+      }
+    haptics = if (settings.vibrate) Haptics(this) else null
 
     val newRun = WorkoutRun(config, SystemClock::elapsedRealtime)
     run = newRun
@@ -104,7 +117,7 @@ class WorkoutService : Service() {
       when (cue) {
         is Cue.Say -> voice?.say(cue.text)
         is Cue.Cadence -> metronome?.spm = cue.spm
-        is Cue.Buzz -> Unit
+        is Cue.Buzz -> haptics?.buzz(cue.pulses)
         Cue.Interrupt -> voice?.interrupt()
         Cue.Finished -> Unit
       }
@@ -143,6 +156,7 @@ class WorkoutService : Service() {
     metronome = null
     voice?.release()
     voice = null
+    haptics = null
     wakeLock?.let { if (it.isHeld) it.release() }
     wakeLock = null
     run = null
