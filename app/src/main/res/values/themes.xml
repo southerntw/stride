@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.Stride" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/stride_background</item>
+    </style>
+
+    <color name="stride_background">#F9F8FD</color>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stride mark: two offset pills, sized to sit inside the 66dp adaptive-icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF1D1C21"
+        android:pathData="M57.6,39.6H74.4A7,7 0,0 1,74.4 53.6H57.6A7,7 0,0 1,57.6 39.6Z" />
+    <path
+        android:fillColor="#FF1D1C21"
+        android:pathData="M33.6,54.4H50.4A7,7 0,0 1,50.4 68.4H33.6A7,7 0,0 1,33.6 54.4Z" />
+</vector>

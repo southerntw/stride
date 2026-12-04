@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Stride</string>
+    <string name="notification_channel">Workout timer</string>
+</resources>
