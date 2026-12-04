@@ -19,23 +19,34 @@ class WorkoutRunTest {
   @Test
   fun firstTickAnnouncesTheFirstSegment() {
     val update = run().tick()!!
-    assertEquals(listOf(Cue.Say("Warm up for 5 minutes")), update.cues)
+    assertEquals(listOf(Cue.Buzz(1), Cue.Say("Warm up for 5 minutes")), update.cues)
     assertEquals(0L, update.workout.positionMs)
   }
 
   @Test
-  fun enteringASegmentSetsCadenceThenAnnounces() {
+  fun enteringASegmentSetsCadenceBuzzesThenAnnounces() {
     val r = run()
     r.tick()
     val update = r.tickAt(300_000)!!
-    assertEquals(listOf(Cue.Cadence(170), Cue.Say("Run for 1 minute")), update.cues)
+    assertEquals(listOf(Cue.Cadence(170), Cue.Buzz(2), Cue.Say("Run for 1 minute")), update.cues)
+  }
+
+  @Test
+  fun runSegmentsBuzzTwiceAndEverythingElseOnce() {
+    val r = run(WorkoutConfig(loops = 1))
+    fun buzzes(update: RunUpdate?) = update!!.cues.filterIsInstance<Cue.Buzz>()
+    assertEquals(listOf(Cue.Buzz(1)), buzzes(r.tick())) // warm-up
+    assertEquals(listOf(Cue.Buzz(2)), buzzes(r.skip())) // run
+    assertEquals(listOf(Cue.Buzz(1)), buzzes(r.skip())) // walk
+    assertEquals(listOf(Cue.Buzz(1)), buzzes(r.skip())) // cool-down
+    assertEquals(listOf(Cue.Buzz(3)), buzzes(r.skip())) // finish
   }
 
   @Test
   fun keepingTheSameCadenceEmitsNoCadenceCue() {
     val r = run(WorkoutConfig(warmUpEnabled = false, runSpm = 150, walkSpm = 150))
     r.tick()
-    assertEquals(listOf(Cue.Say("Walk for 1 minute")), r.tickAt(60_000)!!.cues)
+    assertEquals(listOf(Cue.Buzz(1), Cue.Say("Walk for 1 minute")), r.tickAt(60_000)!!.cues)
   }
 
   @Test
@@ -87,7 +98,7 @@ class WorkoutRunTest {
     r.tickAt(300_000)
     r.tickAt(310_000)
     val update = r.skip()!!
-    assertEquals(listOf(Cue.Interrupt, Cue.Cadence(120), Cue.Say("Walk for 1 minute")), update.cues)
+    assertEquals(listOf(Cue.Interrupt, Cue.Cadence(120), Cue.Buzz(1), Cue.Say("Walk for 1 minute")), update.cues)
     assertEquals(360_000L, update.workout.positionMs)
   }
 
@@ -98,7 +109,7 @@ class WorkoutRunTest {
     r.tickAt(300_000)
     r.pause()
     val update = r.skip()!!
-    assertEquals(listOf(Cue.Interrupt, Cue.Say("Walk for 1 minute")), update.cues)
+    assertEquals(listOf(Cue.Interrupt, Cue.Buzz(1), Cue.Say("Walk for 1 minute")), update.cues)
     assertTrue(update.workout.isPaused)
 
     assertEquals(listOf(Cue.Cadence(120)), r.resume()!!.cues)
@@ -118,9 +129,10 @@ class WorkoutRunTest {
           walkMetronome = false,
         )
       )
-    assertEquals(listOf(Cue.Say("Run for 2 minutes 1 second")), r.tick()!!.cues)
-    assertEquals(listOf(Cue.Interrupt, Cue.Say("Walk for 45 seconds")), r.skip()!!.cues)
-    assertEquals(listOf(Cue.Interrupt, Cue.Say("Cool down for 3 minutes")), r.skip()!!.cues)
+    fun said(update: RunUpdate?) = update!!.cues.filterIsInstance<Cue.Say>()
+    assertEquals(listOf(Cue.Say("Run for 2 minutes 1 second")), said(r.tick()))
+    assertEquals(listOf(Cue.Say("Walk for 45 seconds")), said(r.skip()))
+    assertEquals(listOf(Cue.Say("Cool down for 3 minutes")), said(r.skip()))
   }
 
   @Test
@@ -128,7 +140,7 @@ class WorkoutRunTest {
     val r = run(WorkoutConfig(warmUpEnabled = false, coolDownEnabled = false, loops = 1, runSeconds = 15, walkSeconds = 15))
     r.tick()
     val update = r.tickAt(30_000)!!
-    assertEquals(listOf(Cue.Say("Workout complete, great job."), Cue.Finished), update.cues)
+    assertEquals(listOf(Cue.Buzz(3), Cue.Say("Workout complete, great job."), Cue.Finished), update.cues)
     assertTrue(update.workout.isFinished)
     assertEquals(30_000L, update.workout.positionMs)
   }
@@ -150,6 +162,9 @@ class WorkoutRunTest {
     r.tick()
     r.skip()
     val update = r.skip()!!
-    assertEquals(listOf(Cue.Interrupt, Cue.Say("Workout complete, great job."), Cue.Finished), update.cues)
+    assertEquals(
+      listOf(Cue.Interrupt, Cue.Buzz(3), Cue.Say("Workout complete, great job."), Cue.Finished),
+      update.cues,
+    )
   }
 }

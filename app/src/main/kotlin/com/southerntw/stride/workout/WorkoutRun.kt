@@ -8,6 +8,9 @@ sealed interface Cue {
   /** Set the metronome to [spm] steps per minute; 0 = silent. */
   data class Cadence(val spm: Int) : Cue
 
+  /** Vibrate [pulses] short pulses, so the runner can feel what started without hearing it. */
+  data class Buzz(val pulses: Int) : Cue
+
   /** Drop anything queued or being spoken. */
   data object Interrupt : Cue
 
@@ -64,6 +67,7 @@ class WorkoutRun(config: WorkoutConfig, now: () -> Long) {
     val located = plan.locate(position)
     if (located == null) {
       finished = true
+      cues += Cue.Buzz(FINISH_PULSES)
       cues += Cue.Say(FINISH_PHRASE)
       cues += Cue.Finished
       return RunUpdate(ActiveWorkout(plan, plan.totalMs, isPaused = false, isFinished = true), cues)
@@ -80,7 +84,10 @@ class WorkoutRun(config: WorkoutConfig, now: () -> Long) {
       cadence = target
       cues += Cue.Cadence(target)
     }
-    if (entering) cues += Cue.Say(announcement(segment))
+    if (entering) {
+      cues += Cue.Buzz(pulses(segment.type))
+      cues += Cue.Say(announcement(segment))
+    }
 
     if (!clock.isPaused) {
       val secondsLeft = ceilSeconds(located.segmentRemainingMs).toInt()
@@ -126,6 +133,11 @@ class WorkoutRun(config: WorkoutConfig, now: () -> Long) {
     const val COUNTDOWN_FROM = 3
 
     const val FINISH_PHRASE = "Workout complete, great job."
+
+    const val FINISH_PULSES = 3
+
+    /** Run segments buzz twice so they can be told apart from everything else by feel. */
+    fun pulses(type: SegmentType): Int = if (type == SegmentType.Run) 2 else 1
 
     /** What the coach says when a segment starts, e.g. "Run for 1 minute". */
     fun announcement(segment: Segment): String {

@@ -20,8 +20,19 @@ One run segment followed by one walk segment.
 _Avoid_: rep, round, set
 
 **Cue**:
-Something the runner hears or that changes what they hear: a spoken line, a cadence change, an interruption, or the finish.
+Something the runner hears or feels, or that changes what they hear: a spoken line, a buzz, a cadence change, an interruption, or the finish.
 _Avoid_: event, command
+
+**Buzz**:
+A cue felt as vibration: two pulses when a run segment starts, one for any other segment, three at the finish.
+_Avoid_: haptic event
+
+**Narrator**:
+The voice that speaks cues, in the voice and at the speech rate the runner picked.
+_Avoid_: TTS (the engine behind it)
+
+**Cue settings**:
+The runner's choices for how cues reach them: metronome volume, narrator on/off, voice, speech rate and buzzing. Kept apart from the workout setup.
 
 **Cadence**:
 The metronome's beat, in steps per minute (spm), set per segment type; zero means silent.

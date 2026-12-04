@@ -104,6 +104,7 @@ class WorkoutService : Service() {
       when (cue) {
         is Cue.Say -> voice?.say(cue.text)
         is Cue.Cadence -> metronome?.spm = cue.spm
+        is Cue.Buzz -> Unit
         Cue.Interrupt -> voice?.interrupt()
         Cue.Finished -> Unit
       }
