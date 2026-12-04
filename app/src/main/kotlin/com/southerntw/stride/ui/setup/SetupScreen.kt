@@ -40,6 +40,7 @@ import com.southerntw.stride.R
 import com.southerntw.stride.data.SharedPrefsSettingsStore
 import com.southerntw.stride.ui.components.Dot
 import com.southerntw.stride.ui.components.Glyph
+import com.southerntw.stride.ui.components.HeaderButton
 import com.southerntw.stride.ui.components.StepButton
 import com.southerntw.stride.ui.components.StrideSwitch
 import com.southerntw.stride.ui.theme.StrideColors
@@ -51,7 +52,7 @@ import com.southerntw.stride.workout.WorkoutConfig
 import com.southerntw.stride.workout.formatClock
 
 @Composable
-fun SetupScreen(onStart: (WorkoutConfig) -> Unit, modifier: Modifier = Modifier) {
+fun SetupScreen(onStart: (WorkoutConfig) -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier) {
   val appContext = LocalContext.current.applicationContext
   val viewModel: SetupViewModel = viewModel { SetupViewModel(SharedPrefsSettingsStore(appContext)) }
   val config by viewModel.config.collectAsStateWithLifecycle()
@@ -60,6 +61,7 @@ fun SetupScreen(onStart: (WorkoutConfig) -> Unit, modifier: Modifier = Modifier)
     onStep = viewModel::step,
     onToggle = viewModel::toggle,
     onStart = { onStart(config) },
+    onSettings = onSettings,
     modifier = modifier,
   )
 }
@@ -70,22 +72,32 @@ internal fun SetupContent(
   onStep: (StepField, Int) -> Unit,
   onToggle: (ToggleField) -> Unit,
   onStart: () -> Unit,
+  onSettings: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Column(modifier.fillMaxSize().background(StrideColors.Background).safeDrawingPadding()) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-      Column(
-        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-      ) {
-        Image(
-          painter = painterResource(R.drawable.stride_wordmark),
-          contentDescription = "Stride",
-          modifier = Modifier.height(10.dp).aspectRatio(1428f / 249f),
+      Box(Modifier.fillMaxWidth()) {
+        Column(
+          Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 24.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+          Image(
+            painter = painterResource(R.drawable.stride_wordmark),
+            contentDescription = "Stride",
+            modifier = Modifier.height(10.dp).aspectRatio(1428f / 249f),
+          )
+          Spacer(Modifier.height(16.dp))
+          Text(formatClock(config.totalSeconds.toLong()), style = StrideType.Total, color = StrideColors.Ink)
+          Text("total time", style = StrideType.Caption, color = StrideColors.Muted)
+        }
+        // Centred on the wordmark's line, like the back button on the settings header.
+        HeaderButton(
+          Glyph.Settings,
+          "Settings",
+          onClick = onSettings,
+          modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 14.dp),
         )
-        Spacer(Modifier.height(16.dp))
-        Text(formatClock(config.totalSeconds.toLong()), style = StrideType.Total, color = StrideColors.Ink)
-        Text("total time", style = StrideType.Caption, color = StrideColors.Muted)
       }
 
       Column(Modifier.padding(horizontal = 24.dp)) {
@@ -217,5 +229,5 @@ private fun StartButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 @Preview(widthDp = 412, heightDp = 915)
 @Composable
 private fun SetupPreview() {
-  StrideTheme { SetupContent(WorkoutConfig(), onStep = { _, _ -> }, onToggle = {}, onStart = {}) }
+  StrideTheme { SetupContent(WorkoutConfig(), onStep = { _, _ -> }, onToggle = {}, onStart = {}, onSettings = {}) }
 }

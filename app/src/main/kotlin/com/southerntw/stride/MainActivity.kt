@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -16,11 +17,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.southerntw.stride.service.WorkoutService
+import com.southerntw.stride.ui.settings.SettingsScreen
 import com.southerntw.stride.ui.setup.SetupScreen
 import com.southerntw.stride.ui.theme.StrideTheme
 import com.southerntw.stride.ui.timer.TimerScreen
@@ -39,7 +42,9 @@ class MainActivity : ComponentActivity() {
   }
 }
 
-/** Shows setup when idle and the timer while a workout is running or just finished. */
+private enum class Screen { Setup, Settings, Timer }
+
+/** Shows setup (or its settings) when idle and the timer while a workout is running or just finished. */
 @Composable
 fun StrideApp() {
   val context = LocalContext.current
@@ -70,18 +75,28 @@ fun StrideApp() {
   var lastWorkout by remember { mutableStateOf(workout) }
   if (workout != null) lastWorkout = workout
 
-  Crossfade(targetState = workout != null, label = "screen") { active ->
+  var settingsOpen by rememberSaveable { mutableStateOf(false) }
+  val screen =
+    when {
+      workout != null -> Screen.Timer
+      settingsOpen -> Screen.Settings
+      else -> Screen.Setup
+    }
+  BackHandler(enabled = screen == Screen.Settings) { settingsOpen = false }
+
+  Crossfade(targetState = screen, label = "screen") { shown ->
     val current = lastWorkout
-    if (!active || current == null) {
-      SetupScreen(onStart = ::start)
-    } else {
-      TimerScreen(
-        workout = current,
-        onPause = { WorkoutService.pause(context) },
-        onResume = { WorkoutService.resume(context) },
-        onSkip = { WorkoutService.skip(context) },
-        onStop = { WorkoutService.stop(context) },
-      )
+    when {
+      shown == Screen.Settings -> SettingsScreen(onBack = { settingsOpen = false })
+      shown == Screen.Timer && current != null ->
+        TimerScreen(
+          workout = current,
+          onPause = { WorkoutService.pause(context) },
+          onResume = { WorkoutService.resume(context) },
+          onSkip = { WorkoutService.skip(context) },
+          onStop = { WorkoutService.stop(context) },
+        )
+      else -> SetupScreen(onStart = ::start, onSettings = { settingsOpen = true })
     }
   }
 }

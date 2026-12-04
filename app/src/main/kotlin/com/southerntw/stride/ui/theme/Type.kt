@@ -23,6 +23,7 @@ object StrideType {
   val Total = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Medium, fontSize = 72.sp, lineHeight = 80.sp, letterSpacing = (-2).sp)
 
   val Value = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 26.sp)
+  val Body = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 22.sp)
   val Caption = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp)
   val Phase = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp)
   val Button = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 20.sp)

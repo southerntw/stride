@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -33,7 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.southerntw.stride.ui.theme.StrideColors
 
-enum class Glyph { Minus, Plus, Pause, Play, Check }
+enum class Glyph { Minus, Plus, Pause, Play, Check, Back, Settings }
 
 /** Line/fill icons drawn to match the design's 24-unit SVGs. */
 @Composable
@@ -68,25 +69,77 @@ fun GlyphIcon(glyph: Glyph, color: Color, size: Dp, modifier: Modifier = Modifie
         }
         drawPath(path, color, style = stroke)
       }
+      Glyph.Back -> {
+        val path = Path().apply {
+          moveTo(19 * u, 12 * u)
+          lineTo(5 * u, 12 * u)
+          moveTo(11 * u, 6 * u)
+          lineTo(5 * u, 12 * u)
+          lineTo(11 * u, 18 * u)
+        }
+        drawPath(path, color, style = Stroke(width = 2 * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+      }
+      // Three sliders: a stroke per track segment, a short crossbar per knob.
+      Glyph.Settings -> {
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
+          drawLine(color, Offset(x1 * u, y1 * u), Offset(x2 * u, y2 * u), stroke.width, StrokeCap.Round)
+        line(4f, 21f, 4f, 14f)
+        line(4f, 10f, 4f, 3f)
+        line(12f, 21f, 12f, 12f)
+        line(12f, 8f, 12f, 3f)
+        line(20f, 21f, 20f, 16f)
+        line(20f, 12f, 20f, 3f)
+        line(1f, 14f, 7f, 14f)
+        line(9f, 8f, 15f, 8f)
+        line(17f, 16f, 23f, 16f)
+      }
     }
   }
 }
 
-/** The 44dp rounded -/+ button. */
+/** The 44dp rounded -/+ button. [highlighted] fills it with ink, e.g. while a preview plays. */
 @Composable
-fun StepButton(glyph: Glyph, description: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun StepButton(
+  glyph: Glyph,
+  description: String,
+  enabled: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  highlighted: Boolean = false,
+) {
   val interaction = remember { MutableInteractionSource() }
   val pressed by interaction.collectIsPressedAsState()
+  val fill =
+    when {
+      highlighted -> StrideColors.Ink
+      pressed -> StrideColors.StepPressed
+      else -> StrideColors.StepFill
+    }
   Box(
     modifier
       .size(44.dp)
       .clip(RoundedCornerShape(12.dp))
-      .background(if (pressed) StrideColors.StepPressed else StrideColors.StepFill)
+      .background(fill)
       .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
       .semantics { contentDescription = description },
     contentAlignment = Alignment.Center,
   ) {
-    GlyphIcon(glyph, StrideColors.Ink, 18.dp)
+    GlyphIcon(glyph, if (highlighted) StrideColors.OnInk else StrideColors.Ink, 18.dp)
+  }
+}
+
+/** A bare 44dp icon button, as in the screen headers. */
+@Composable
+fun HeaderButton(glyph: Glyph, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+  Box(
+    modifier
+      .size(44.dp)
+      .clip(RoundedCornerShape(12.dp))
+      .clickable(role = Role.Button, onClick = onClick)
+      .semantics { contentDescription = description },
+    contentAlignment = Alignment.Center,
+  ) {
+    GlyphIcon(glyph, StrideColors.Ink, 22.dp)
   }
 }
 
