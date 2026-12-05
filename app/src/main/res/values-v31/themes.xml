@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!--
+      Android 12+ always shows a system splash before the app draws. Keep it to the plain
+      background so the in-app splash animation can bring the mark in from nothing.
+    -->
+    <style name="Theme.Stride" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/stride_background</item>
+        <item name="android:windowSplashScreenBackground">@color/stride_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>

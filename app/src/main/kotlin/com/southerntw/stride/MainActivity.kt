@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -21,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -40,6 +42,7 @@ import com.southerntw.stride.ui.history.HistoryScreen
 import com.southerntw.stride.ui.history.SessionActions
 import com.southerntw.stride.ui.history.SessionScreen
 import com.southerntw.stride.ui.settings.SettingsScreen
+import com.southerntw.stride.ui.splash.StrideSplash
 import com.southerntw.stride.ui.setup.SetupNavigation
 import com.southerntw.stride.ui.setup.SetupScreen
 import com.southerntw.stride.ui.setup.SetupViewModel
@@ -83,6 +86,15 @@ class MainActivity : ComponentActivity() {
  */
 @Composable
 fun StrideApp() {
+  // Once per launch: not again on rotation, and not when opened onto a running workout.
+  var splashDone by rememberSaveable { mutableStateOf(WorkoutSession.state.value !is WorkoutState.Idle) }
+  Crossfade(targetState = splashDone, label = "splash") { done ->
+    if (done) StrideScreens() else StrideSplash(onFinished = { splashDone = true })
+  }
+}
+
+@Composable
+private fun StrideScreens() {
   val context = LocalContext.current
   val appContext = context.applicationContext
   val state by WorkoutSession.state.collectAsStateWithLifecycle()
