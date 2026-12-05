@@ -24,6 +24,8 @@ android {
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
+    // java.time for history dates on API 24-25.
+    isCoreLibraryDesugaringEnabled = true
   }
   buildFeatures {
     compose = true
@@ -48,8 +50,11 @@ dependencies {
   implementation(composeBom)
   androidTestImplementation(composeBom)
 
+  coreLibraryDesugaring(libs.desugar.jdk.libs)
+
   // Core Android dependencies
   implementation(libs.androidx.core.ktx)
+  implementation(libs.kotlinx.serialization.json)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.activity.compose)
 
