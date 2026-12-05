@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
@@ -159,11 +158,9 @@ internal fun SetupContent(
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 4.dp)) {
       ModeSwitch(config.mode, actions.onMode, Modifier.padding(bottom = 8.dp))
 
-      Column(Modifier.heightIn(min = 180.dp)) {
-        when (config.mode) {
-          PlanMode.Simple -> SimplePlan(config.simplePlan, actions.onStep)
-          PlanMode.Custom -> CustomPlan(config.customGroups, navigation.onEditBlocks)
-        }
+      when (config.mode) {
+        PlanMode.Simple -> SimplePlan(config.simplePlan, actions.onStep)
+        PlanMode.Custom -> CustomPlan(config.customGroups, navigation.onEditBlocks)
       }
 
       RowDivider()
