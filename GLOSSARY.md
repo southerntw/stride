@@ -15,9 +15,27 @@ _Avoid_: phase, interval, step
 **Run segment**:
 A segment spent running. Always say "run segment" when the distinction from a workout run matters.
 
+**Block**:
+One run or walk entry in a group, with a length. Each loop of its group plays it as a segment.
+_Avoid_: step, interval
+
+**Group**:
+Blocks played in order, a number of loops over. Every block lives in a group; groups don't nest. Warm-up and cool-down sit outside the groups. (A working label; "set" was the alternative.)
+_Avoid_: repeat, set
+
+**Simple shape**:
+A plan of one group holding exactly a run block then a walk block. Setup edits it as run, walk and loops rows; anything else is "custom blocks".
+
 **Loop**:
-One run segment followed by one walk segment.
+One pass through a group's blocks.
 _Avoid_: rep, round, set
+
+**Workout record**:
+What history keeps of one workout run: its own copy of the setup as run, when it started, where it stopped (if it stopped early) and whether the runner marked it complete. The UI calls it a session.
+_Avoid_: session (in code), activity
+
+**Marked complete**:
+A runner's override on a stopped workout record, counting it as done. Changes the status only, never the recorded time or the strip.
 
 **Cue**:
 Something the runner hears or feels, or that changes what they hear: a spoken line, a buzz, a cadence change, an interruption, or the finish.
