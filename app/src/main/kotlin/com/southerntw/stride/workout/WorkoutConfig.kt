@@ -2,13 +2,21 @@ package com.southerntw.stride.workout
 
 import kotlinx.serialization.Serializable
 
+/** Which of setup's two plans "start" runs. */
+enum class PlanMode { Simple, Custom }
+
 /**
- * Everything the user sets on the setup screen and in the block editor. Warm-up and cool-down are
+ * Everything the user sets on the setup screen and in the block editor. Simple and custom each keep
+ * their own plan; switching [mode] never converts or loses either. Warm-up and cool-down are
  * minutes and sit outside the groups.
  */
 @Serializable
 data class WorkoutConfig(
-  val groups: List<BlockGroup> = simpleGroups(),
+  val mode: PlanMode = PlanMode.Simple,
+  /** The simple plan: always one group of a run block then a walk block. */
+  val simplePlan: BlockGroup = simpleGroups().single(),
+  /** The custom plan, or null until first edited: then it is a copy of the simple plan. */
+  val customPlan: List<BlockGroup>? = null,
   val warmUpMinutes: Int = 5,
   val warmUpEnabled: Boolean = true,
   val coolDownMinutes: Int = 5,
@@ -18,6 +26,14 @@ data class WorkoutConfig(
   val walkSpm: Int = 120,
   val walkMetronome: Boolean = true,
 ) {
+  /** The custom plan as the block editor shows it. */
+  val customGroups: List<BlockGroup>
+    get() = customPlan ?: listOf(simplePlan)
+
+  /** The plan "start" runs: the selected mode's. */
+  val groups: List<BlockGroup>
+    get() = if (mode == PlanMode.Simple) listOf(simplePlan) else customGroups
+
   val totalSeconds: Int
     get() =
       (if (warmUpEnabled) warmUpMinutes * 60 else 0) +
@@ -29,9 +45,41 @@ data class WorkoutConfig(
     get() = groups.sumOf { it.loops }
 }
 
+/** Saves an edited custom plan, which also makes custom the selected mode. */
+fun WorkoutConfig.withCustomGroups(groups: List<BlockGroup>): WorkoutConfig =
+  copy(mode = PlanMode.Custom, customPlan = groups)
+
+/**
+ * This setup with a past workout's loaded to run again: its plan goes into the slot of its mode,
+ * and its warm-up, cool-down and metronome replace these. The other mode's plan is kept.
+ */
+fun WorkoutConfig.runningAgain(past: WorkoutConfig): WorkoutConfig =
+  past.copy(
+    simplePlan = if (past.mode == PlanMode.Simple) past.simplePlan else simplePlan,
+    customPlan = if (past.mode == PlanMode.Custom) past.customGroups else customPlan,
+  )
+
+/** Setup's collapsed warm-up & cool-down row: "5 + 5 min", "warm-up 5 min", "off". */
+fun WorkoutConfig.warmUpSummary(): String =
+  when {
+    warmUpEnabled && coolDownEnabled -> "$warmUpMinutes + $coolDownMinutes min"
+    warmUpEnabled -> "warm-up $warmUpMinutes min"
+    coolDownEnabled -> "cool-down $coolDownMinutes min"
+    else -> "off"
+  }
+
+/** Setup's collapsed metronome row: "170 / 120 spm", "run 170 spm", "off". */
+fun WorkoutConfig.metronomeSummary(): String =
+  when {
+    runMetronome && walkMetronome -> "$runSpm / $walkSpm spm"
+    runMetronome -> "run $runSpm spm"
+    walkMetronome -> "walk $walkSpm spm"
+    else -> "off"
+  }
+
 /**
  * A numeric setting adjusted with the -/+ steppers on setup, with its step size and bounds.
- * [RunSeconds], [WalkSeconds] and [Loops] edit the simple shape and do nothing otherwise.
+ * [RunSeconds], [WalkSeconds] and [Loops] edit the simple plan.
  */
 enum class StepField(val step: Int, val min: Int, val max: Int) {
   RunSeconds(BlockLimits.SECONDS_STEP, BlockLimits.SECONDS_MIN, BlockLimits.SECONDS_MAX),
@@ -45,12 +93,11 @@ enum class StepField(val step: Int, val min: Int, val max: Int) {
 
 enum class ToggleField { WarmUp, CoolDown, RunMetronome, WalkMetronome }
 
-/** Setup's value for [field]; for the run/walk/loops fields, the simple shape's (0 otherwise). */
 fun WorkoutConfig.valueOf(field: StepField): Int =
   when (field) {
-    StepField.RunSeconds -> simple?.blocks?.get(0)?.seconds ?: 0
-    StepField.WalkSeconds -> simple?.blocks?.get(1)?.seconds ?: 0
-    StepField.Loops -> simple?.loops ?: 0
+    StepField.RunSeconds -> simplePlan.blocks[0].seconds
+    StepField.WalkSeconds -> simplePlan.blocks[1].seconds
+    StepField.Loops -> simplePlan.loops
     StepField.WarmUpMinutes -> warmUpMinutes
     StepField.CoolDownMinutes -> coolDownMinutes
     StepField.RunSpm -> runSpm
@@ -61,22 +108,17 @@ fun WorkoutConfig.valueOf(field: StepField): Int =
 fun WorkoutConfig.stepped(field: StepField, direction: Int): WorkoutConfig {
   val v = (valueOf(field) + direction * field.step).coerceIn(field.min, field.max)
   fun simpleBlock(i: Int) =
-    simple?.let { g -> copy(groups = listOf(g.copy(blocks = g.blocks.mapIndexed { bi, b -> if (bi == i) b.copy(seconds = v) else b }))) }
-      ?: this
+    copy(simplePlan = simplePlan.copy(blocks = simplePlan.blocks.mapIndexed { bi, b -> if (bi == i) b.copy(seconds = v) else b }))
   return when (field) {
     StepField.RunSeconds -> simpleBlock(0)
     StepField.WalkSeconds -> simpleBlock(1)
-    StepField.Loops -> simple?.let { copy(groups = listOf(it.copy(loops = v))) } ?: this
+    StepField.Loops -> copy(simplePlan = simplePlan.copy(loops = v))
     StepField.WarmUpMinutes -> copy(warmUpMinutes = v)
     StepField.CoolDownMinutes -> copy(coolDownMinutes = v)
     StepField.RunSpm -> copy(runSpm = v)
     StepField.WalkSpm -> copy(walkSpm = v)
   }
 }
-
-/** The one group, when the plan has the simple shape. */
-val WorkoutConfig.simple: BlockGroup?
-  get() = groups.takeIf { it.isSimple() }?.single()
 
 fun WorkoutConfig.isOn(field: ToggleField): Boolean =
   when (field) {

@@ -103,10 +103,14 @@ class RecordSummary(val record: WorkoutRecord) {
     when {
       record.markedComplete && record.stoppedEarly -> "marked complete, planned ${formatClock(plan.totalMs / 1000)}"
       record.stoppedEarly -> "stopped in ${stoppedIn()}"
-      else ->
-        record.config.simple?.let { g ->
-          "${g.loops} × run ${formatClock(g.blocks[0].seconds.toLong())}, walk ${formatClock(g.blocks[1].seconds.toLong())}"
-        } ?: "custom, ${record.config.groups.size} ${if (record.config.groups.size == 1) "group" else "groups"}"
+      record.config.mode == PlanMode.Simple -> {
+        val g = record.config.simplePlan
+        "${g.loops} × run ${formatClock(g.blocks[0].seconds.toLong())}, walk ${formatClock(g.blocks[1].seconds.toLong())}"
+      }
+      else -> {
+        val groups = record.config.groups.size
+        "custom, $groups ${if (groups == 1) "group" else "groups"}"
+      }
     }
 
   private fun stoppedIn(): String {

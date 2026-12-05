@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.southerntw.stride.ui.theme.StrideColors
 
-enum class Glyph { Minus, Plus, Pause, Play, Check, Back, Settings, History, Forward, Grip, Up, Down }
+enum class Glyph { Minus, Plus, Pause, Play, Check, Back, Settings, History, Forward, Grip, Up, Down, Chevron }
 
 /** Line/fill icons drawn to match the design's 24-unit SVGs. */
 @Composable
@@ -121,6 +121,8 @@ fun GlyphIcon(glyph: Glyph, color: Color, size: Dp, modifier: Modifier = Modifie
         line(12f, 5f, 12f, 19f)
         polyline(6f, 13f, 12f, 19f, 18f, 13f)
       }
+      // Points down; rotate it to point up when its section is open.
+      Glyph.Chevron -> polyline(6f, 9f, 12f, 15f, 18f, 9f)
     }
   }
 }

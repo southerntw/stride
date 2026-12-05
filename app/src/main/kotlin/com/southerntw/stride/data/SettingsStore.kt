@@ -3,7 +3,9 @@ package com.southerntw.stride.data
 import android.content.Context
 import androidx.core.content.edit
 import com.southerntw.stride.workout.BlockGroup
+import com.southerntw.stride.workout.PlanMode
 import com.southerntw.stride.workout.WorkoutConfig
+import com.southerntw.stride.workout.isSimple
 import com.southerntw.stride.workout.simpleGroups
 import kotlinx.serialization.json.Json
 
@@ -25,8 +27,11 @@ class SharedPrefsSettingsStore(context: Context) : SettingsStore {
 
   override fun load(): WorkoutConfig {
     val d = WorkoutConfig()
+    val plan = loadPlan(d)
     return WorkoutConfig(
-      groups = loadGroups() ?: d.groups,
+      mode = plan.mode,
+      simplePlan = plan.simplePlan,
+      customPlan = plan.customPlan,
       warmUpMinutes = prefs.getInt("warm", d.warmUpMinutes),
       warmUpEnabled = prefs.getBoolean("warmOn", d.warmUpEnabled),
       coolDownMinutes = prefs.getInt("cool", d.coolDownMinutes),
@@ -38,23 +43,44 @@ class SharedPrefsSettingsStore(context: Context) : SettingsStore {
     )
   }
 
-  /** Stored groups; setups saved before groups existed had one run, one walk and a loop count. */
-  private fun loadGroups(): List<BlockGroup>? {
-    prefs.getString("groups", null)?.let { json ->
-      // SerializationException is an IllegalArgumentException.
-      return try {
-        StoredJson.decodeFromString<List<BlockGroup>>(json).takeIf { it.isNotEmpty() }
-      } catch (_: IllegalArgumentException) {
-        null
-      }
+  /**
+   * The stored mode and plans. Older setups kept one `groups` list, and before that one run, one
+   * walk and a loop count; both are read as a simple or custom plan.
+   */
+  private fun loadPlan(d: WorkoutConfig): WorkoutConfig {
+    prefs.getString("mode", null)?.let { mode ->
+      return d.copy(
+        mode = PlanMode.entries.firstOrNull { it.name == mode } ?: d.mode,
+        simplePlan = decode<BlockGroup>("simple")?.takeIf { listOf(it).isSimple() } ?: d.simplePlan,
+        customPlan = decode<List<BlockGroup>>("custom")?.takeIf { it.isNotEmpty() },
+      )
     }
-    if (!prefs.contains("run")) return null
-    return simpleGroups(prefs.getInt("run", 60), prefs.getInt("walk", 60), prefs.getInt("loops", 8))
+    decode<List<BlockGroup>>("groups")?.takeIf { it.isNotEmpty() }?.let { groups ->
+      return if (groups.isSimple()) d.copy(simplePlan = groups.single())
+      else d.copy(mode = PlanMode.Custom, customPlan = groups)
+    }
+    if (prefs.contains("run")) {
+      return d.copy(simplePlan = simpleGroups(prefs.getInt("run", 60), prefs.getInt("walk", 60), prefs.getInt("loops", 8)).single())
+    }
+    return d
+  }
+
+  private inline fun <reified T> decode(key: String): T? {
+    val json = prefs.getString(key, null) ?: return null
+    // SerializationException is an IllegalArgumentException.
+    return try {
+      StoredJson.decodeFromString<T>(json)
+    } catch (_: IllegalArgumentException) {
+      null
+    }
   }
 
   override fun save(config: WorkoutConfig) {
     prefs.edit {
-      putString("groups", StoredJson.encodeToString(config.groups))
+      putString("mode", config.mode.name)
+      putString("simple", StoredJson.encodeToString(config.simplePlan))
+      config.customPlan?.let { putString("custom", StoredJson.encodeToString(it)) } ?: remove("custom")
+      remove("groups")
       remove("run")
       remove("walk")
       remove("loops")

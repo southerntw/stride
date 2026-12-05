@@ -74,6 +74,7 @@ import com.southerntw.stride.workout.Block
 import com.southerntw.stride.workout.BlockEdit
 import com.southerntw.stride.workout.BlockGroup
 import com.southerntw.stride.workout.BlockType
+import com.southerntw.stride.workout.PlanMode
 import com.southerntw.stride.workout.Selection
 import com.southerntw.stride.workout.WorkoutConfig
 import com.southerntw.stride.workout.blockSeconds
@@ -83,7 +84,8 @@ import com.southerntw.stride.workout.formatClock
 fun BlockEditorScreen(viewModel: SetupViewModel, onDone: () -> Unit, modifier: Modifier = Modifier) {
   val config by viewModel.config.collectAsStateWithLifecycle()
   val selection by viewModel.selection.collectAsStateWithLifecycle()
-  BlockEditorContent(config, selection, viewModel::editBlocks, onDone, modifier)
+  // The editor always shows and edits the custom plan, whichever mode is selected.
+  BlockEditorContent(config.copy(mode = PlanMode.Custom), selection, viewModel::editBlocks, onDone, modifier)
 }
 
 /** A block being dragged by its handle: where its row started and how far the finger has moved, in dp. */
@@ -461,6 +463,6 @@ private fun BlockEditorPreview() {
       BlockGroup(4, 2, listOf(Block(5, BlockType.Run, 180), Block(6, BlockType.Walk, 180))),
     )
   StrideTheme {
-    BlockEditorContent(WorkoutConfig(groups = groups), Selection.OfBlock(5), onEdit = {}, onDone = {})
+    BlockEditorContent(WorkoutConfig(mode = PlanMode.Custom, customPlan = groups), Selection.OfBlock(5), onEdit = {}, onDone = {})
   }
 }

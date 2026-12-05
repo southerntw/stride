@@ -13,7 +13,8 @@ class WorkoutDisplayTest {
   private val twoGroups =
     WorkoutPlan.from(
       WorkoutConfig(
-        groups =
+        mode = PlanMode.Custom,
+        customPlan =
           listOf(
             BlockGroup(1, 3, listOf(Block(2, BlockType.Run, 90), Block(3, BlockType.Walk, 90))),
             BlockGroup(4, 2, listOf(Block(5, BlockType.Run, 180), Block(6, BlockType.Walk, 180))),

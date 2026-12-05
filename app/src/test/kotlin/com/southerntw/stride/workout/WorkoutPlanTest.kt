@@ -5,12 +5,13 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class WorkoutPlanTest {
-  private val config = WorkoutConfig(groups = simpleGroups(60, 90, loops = 2), warmUpMinutes = 5, coolDownMinutes = 3)
+  private val config = WorkoutConfig(simplePlan = simpleGroups(60, 90, loops = 2).single(), warmUpMinutes = 5, coolDownMinutes = 3)
 
   /** 3 x (run 1:30, walk 1:30), then 2 x (run 3:00, walk 3:00), no warm-up or cool-down. */
   private val twoGroups =
     WorkoutConfig(
-      groups =
+      mode = PlanMode.Custom,
+      customPlan =
         listOf(
           BlockGroup(1, 3, listOf(Block(2, BlockType.Run, 90), Block(3, BlockType.Walk, 90))),
           BlockGroup(4, 2, listOf(Block(5, BlockType.Run, 180), Block(6, BlockType.Walk, 180))),

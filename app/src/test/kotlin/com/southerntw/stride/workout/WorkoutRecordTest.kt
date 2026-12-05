@@ -61,8 +61,10 @@ class WorkoutRecordTest {
 
   @Test
   fun customPlansAreDescribedByTheirGroups() {
-    val custom = config.copy(groups = simpleGroups(90, 90, 3) + simpleGroups(180, 180, 2))
+    val custom = config.withCustomGroups(simpleGroups(90, 90, 3) + simpleGroups(180, 180, 2))
     assertEquals("custom, 2 groups", RecordSummary(WorkoutRecord(1, 1, custom)).description)
+    // A custom plan of one run then walk is still custom.
+    assertEquals("custom, 1 group", RecordSummary(WorkoutRecord(1, 1, config.withCustomGroups(simpleGroups()))).description)
   }
 
   @Test

@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import com.southerntw.stride.data.SettingsStore
 import com.southerntw.stride.workout.BlockEdit
 import com.southerntw.stride.workout.BlockEditor
+import com.southerntw.stride.workout.PlanMode
+import com.southerntw.stride.workout.runningAgain
+import com.southerntw.stride.workout.withCustomGroups
 import com.southerntw.stride.workout.Selection
 import com.southerntw.stride.workout.StepField
 import com.southerntw.stride.workout.ToggleField
@@ -28,12 +31,15 @@ class SetupViewModel(private val store: SettingsStore) : ViewModel() {
 
   fun toggle(field: ToggleField) = update { it.toggled(field) }
 
+  fun selectMode(mode: PlanMode) = update { it.copy(mode = mode) }
+
+  /** Edits the custom plan; any change to it also makes custom the selected mode. */
   fun editBlocks(edit: BlockEdit) {
     var selection: Selection? = null
     update { config ->
-      val edited = BlockEditor(config.groups, _selection.value).edit(edit)
+      val edited = BlockEditor(config.customGroups, _selection.value).edit(edit)
       selection = edited.selection
-      config.copy(groups = edited.groups)
+      if (edited.groups == config.customGroups) config else config.withCustomGroups(edited.groups)
     }
     _selection.value = selection
   }
@@ -43,8 +49,8 @@ class SetupViewModel(private val store: SettingsStore) : ViewModel() {
     _selection.value = null
   }
 
-  /** Replaces the setup, e.g. with a past workout's to run it again. */
-  fun load(next: WorkoutConfig) = update { next }
+  /** Loads a past workout's setup to run it again, into the slot of its mode. */
+  fun runAgain(past: WorkoutConfig) = update { it.runningAgain(past) }
 
   private fun update(transform: (WorkoutConfig) -> WorkoutConfig) {
     store.save(_config.updateAndGet(transform))

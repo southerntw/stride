@@ -210,7 +210,7 @@ private fun Screens(
                 SessionActions(
                   onBack = ::back,
                   onPrimary = {
-                    setup.load(record.config)
+                    setup.runAgain(record.config)
                     backStack.clear()
                     backStack.add(SetupKey)
                   },

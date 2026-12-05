@@ -23,8 +23,8 @@ _Avoid_: step, interval
 Blocks played in order, a number of loops over. Every block lives in a group; groups don't nest. Warm-up and cool-down sit outside the groups. (A working label; "set" was the alternative.)
 _Avoid_: repeat, set
 
-**Simple shape**:
-A plan of one group holding exactly a run block then a walk block. Setup edits it as run, walk and loops rows; anything else is "custom blocks".
+**Plan mode**:
+Simple or custom, picked on setup. Each mode keeps its own plan and "start" runs the selected one; switching never converts or loses either. The simple plan is always one group of a run block then a walk block, edited by setup's run, walk and loops rows. The custom plan is edited only in the block editor, and editing it selects custom. A workout record keeps the mode it ran in.
 
 **Loop**:
 One pass through a group's blocks.

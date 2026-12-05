@@ -1,5 +1,6 @@
 package com.southerntw.stride.ui.setup
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,28 +10,40 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,13 +65,15 @@ import com.southerntw.stride.ui.theme.StrideType
 import com.southerntw.stride.workout.Block
 import com.southerntw.stride.workout.BlockGroup
 import com.southerntw.stride.workout.BlockType
+import com.southerntw.stride.workout.PlanMode
 import com.southerntw.stride.workout.StepField
 import com.southerntw.stride.workout.ToggleField
 import com.southerntw.stride.workout.WorkoutConfig
 import com.southerntw.stride.workout.WorkoutPlan
 import com.southerntw.stride.workout.blockSeconds
 import com.southerntw.stride.workout.formatClock
-import com.southerntw.stride.workout.simple
+import com.southerntw.stride.workout.metronomeSummary
+import com.southerntw.stride.workout.warmUpSummary
 
 /** Callbacks from the setup screen to the rest of the app. */
 class SetupNavigation(
@@ -68,13 +83,19 @@ class SetupNavigation(
   val onEditBlocks: () -> Unit = {},
 )
 
+/** Changes made on the setup screen itself. */
+class SetupActions(
+  val onMode: (PlanMode) -> Unit = {},
+  val onStep: (StepField, Int) -> Unit = { _, _ -> },
+  val onToggle: (ToggleField) -> Unit = {},
+)
+
 @Composable
 fun SetupScreen(viewModel: SetupViewModel, navigation: SetupNavigation, modifier: Modifier = Modifier) {
   val config by viewModel.config.collectAsStateWithLifecycle()
   SetupContent(
     config = config,
-    onStep = viewModel::step,
-    onToggle = viewModel::toggle,
+    actions = SetupActions(onMode = viewModel::selectMode, onStep = viewModel::step, onToggle = viewModel::toggle),
     navigation = navigation,
     modifier = modifier,
   )
@@ -83,120 +104,113 @@ fun SetupScreen(viewModel: SetupViewModel, navigation: SetupNavigation, modifier
 @Composable
 internal fun SetupContent(
   config: WorkoutConfig,
-  onStep: (StepField, Int) -> Unit,
-  onToggle: (ToggleField) -> Unit,
+  actions: SetupActions,
   navigation: SetupNavigation,
   modifier: Modifier = Modifier,
+  warmUpOpenAtFirst: Boolean = false,
 ) {
   val plan = remember(config) { WorkoutPlan.from(config) }
   val total = formatClock(config.totalSeconds.toLong())
+  var warmUpOpen by rememberSaveable { mutableStateOf(warmUpOpenAtFirst) }
+  var metronomeOpen by rememberSaveable { mutableStateOf(false) }
+
   Column(modifier.fillMaxSize().background(StrideColors.Background).safeDrawingPadding()) {
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-      Box(Modifier.fillMaxWidth()) {
-        Column(
-          Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 14.dp),
-          horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-          Image(
-            painter = painterResource(R.drawable.stride_wordmark),
-            contentDescription = "Stride",
-            modifier = Modifier.height(10.dp).aspectRatio(1428f / 249f),
-          )
-          Spacer(Modifier.height(16.dp))
-          Text(total, style = StrideType.Total, color = StrideColors.Ink)
-          Text("total time", style = StrideType.Caption, color = StrideColors.Muted)
-          SessionStrip(
-            plan.stripSegments(),
-            corner = 4.dp,
-            modifier =
-              Modifier.padding(top = 18.dp).fillMaxWidth().height(12.dp).semantics {
-                contentDescription = "Plan, $total in total"
-              },
-          )
-          StripTicks(plan.totalMs / 1000.0, Modifier.padding(top = 4.dp))
+    Box(Modifier.fillMaxWidth()) {
+      Column(
+        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+      ) {
+        Image(
+          painter = painterResource(R.drawable.stride_wordmark),
+          contentDescription = "Stride",
+          modifier = Modifier.height(10.dp).aspectRatio(1428f / 249f),
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(total, style = StrideType.Total, color = StrideColors.Ink)
+        Text("total time", style = StrideType.Caption, color = StrideColors.Muted)
+        SessionStrip(
+          plan.stripSegments(),
+          corner = 4.dp,
+          modifier =
+            Modifier.padding(top = 18.dp).fillMaxWidth().height(12.dp).semantics {
+              contentDescription = "Plan, $total in total"
+            },
+        )
+        StripTicks(plan.totalMs / 1000.0, Modifier.padding(top = 4.dp))
+      }
+      // Centred on the wordmark's line, like the back button on the other headers.
+      HeaderButton(
+        Glyph.History,
+        "History",
+        onClick = navigation.onHistory,
+        modifier = Modifier.align(Alignment.TopStart).padding(top = 6.dp, start = 14.dp),
+        tint = StrideColors.Muted,
+      )
+      HeaderButton(
+        Glyph.Settings,
+        "Settings",
+        onClick = navigation.onSettings,
+        modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 14.dp),
+        tint = StrideColors.Muted,
+      )
+    }
+
+    // Everything between the strip and "start" scrolls once both sections are open.
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 4.dp)) {
+      ModeSwitch(config.mode, actions.onMode, Modifier.padding(bottom = 8.dp))
+
+      Column(Modifier.heightIn(min = 180.dp)) {
+        when (config.mode) {
+          PlanMode.Simple -> SimplePlan(config.simplePlan, actions.onStep)
+          PlanMode.Custom -> CustomPlan(config.customGroups, navigation.onEditBlocks)
         }
-        // Centred on the wordmark's line, like the back button on the other headers.
-        HeaderButton(
-          Glyph.History,
-          "History",
-          onClick = navigation.onHistory,
-          modifier = Modifier.align(Alignment.TopStart).padding(top = 6.dp, start = 14.dp),
-          tint = StrideColors.Muted,
-        )
-        HeaderButton(
-          Glyph.Settings,
-          "Settings",
-          onClick = navigation.onSettings,
-          modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 14.dp),
-          tint = StrideColors.Muted,
-        )
       }
 
-      Column(Modifier.padding(horizontal = 24.dp)) {
-        val simple = config.simple
-        if (simple != null) {
-          StepRow(
-            value = formatClock(simple.blocks[0].seconds.toLong()),
-            label = "run",
-            dot = StrideColors.Run,
-            field = StepField.RunSeconds,
-            name = "run time",
-            onStep = onStep,
-          )
-          StepRow(
-            value = formatClock(simple.blocks[1].seconds.toLong()),
-            label = "walk",
-            dot = StrideColors.Walk,
-            field = StepField.WalkSeconds,
-            name = "walk time",
-            onStep = onStep,
-          )
-          StepRow(value = "${simple.loops}", label = "loops", field = StepField.Loops, name = "loops", onStep = onStep)
-          CustomizeLink(navigation.onEditBlocks)
-        } else {
-          CustomBlocksRow(config, navigation.onEditBlocks)
-        }
+      RowDivider()
 
-        RowDivider()
-
+      Disclosure("warm-up & cool-down", config.warmUpSummary(), warmUpOpen) { warmUpOpen = !warmUpOpen }
+      if (warmUpOpen) {
         StepRow(
           value = "${config.warmUpMinutes} min",
           label = "warm-up",
           field = StepField.WarmUpMinutes,
-          name = "warm-up",
-          onStep = onStep,
+          names = "Shorter warm-up" to "Longer warm-up",
+          onStep = actions.onStep,
           toggle = ToggleState(config.warmUpEnabled, ToggleField.WarmUp, "Warm-up"),
-          onToggle = onToggle,
+          onToggle = actions.onToggle,
         )
         StepRow(
           value = "${config.coolDownMinutes} min",
           label = "cool-down",
           field = StepField.CoolDownMinutes,
-          name = "cool-down",
-          onStep = onStep,
+          names = "Shorter cool-down" to "Longer cool-down",
+          onStep = actions.onStep,
           toggle = ToggleState(config.coolDownEnabled, ToggleField.CoolDown, "Cool-down"),
-          onToggle = onToggle,
+          onToggle = actions.onToggle,
         )
+      }
 
-        RowDivider()
+      RowDivider()
 
+      Disclosure("metronome", config.metronomeSummary(), metronomeOpen) { metronomeOpen = !metronomeOpen }
+      if (metronomeOpen) {
         StepRow(
           value = "${config.runSpm}",
           label = "run metronome, spm",
           field = StepField.RunSpm,
-          name = "run cadence",
-          onStep = onStep,
+          names = "Lower run cadence" to "Raise run cadence",
+          onStep = actions.onStep,
           toggle = ToggleState(config.runMetronome, ToggleField.RunMetronome, "Metronome while running"),
-          onToggle = onToggle,
+          onToggle = actions.onToggle,
         )
         StepRow(
           value = "${config.walkSpm}",
           label = "walk metronome, spm",
           field = StepField.WalkSpm,
-          name = "walk cadence",
-          onStep = onStep,
+          names = "Lower walk cadence" to "Raise walk cadence",
+          onStep = actions.onStep,
           toggle = ToggleState(config.walkMetronome, ToggleField.WalkMetronome, "Metronome while walking"),
-          onToggle = onToggle,
+          onToggle = actions.onToggle,
         )
       }
     }
@@ -209,37 +223,144 @@ internal fun SetupContent(
   }
 }
 
+/** simple | custom: a radio group, since both show the same screen with different plan controls. */
 @Composable
-private fun CustomizeLink(onClick: () -> Unit) {
+private fun ModeSwitch(mode: PlanMode, onMode: (PlanMode) -> Unit, modifier: Modifier = Modifier) {
   Row(
-    Modifier.height(44.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(6.dp),
+    modifier
+      .fillMaxWidth()
+      .height(44.dp)
+      .clip(RoundedCornerShape(12.dp))
+      .background(StrideColors.StepFill)
+      .padding(3.dp)
+      .selectableGroup()
+      .semantics { contentDescription = "Plan type" },
+    horizontalArrangement = Arrangement.spacedBy(2.dp),
   ) {
-    Text("customize blocks", style = StrideType.Caption, color = StrideColors.Muted)
-    GlyphIcon(Glyph.Forward, StrideColors.Muted, 14.dp)
+    for (option in PlanMode.entries) {
+      val selected = option == mode
+      val shape = RoundedCornerShape(9.dp)
+      Box(
+        Modifier.weight(1f)
+          .fillMaxHeight()
+          .then(if (selected) Modifier.shadow(1.dp, shape) else Modifier)
+          .clip(shape)
+          .background(if (selected) StrideColors.Surface else Color.Transparent)
+          .selectable(selected = selected, role = Role.RadioButton, onClick = { onMode(option) }),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(
+          option.name.lowercase(),
+          style = if (selected) StrideType.Label else StrideType.Phase,
+          color = if (selected) StrideColors.Ink else StrideColors.Muted,
+        )
+      }
+    }
   }
 }
 
 @Composable
-private fun CustomBlocksRow(config: WorkoutConfig, onEdit: () -> Unit) {
-  val groups = config.groups.size
+private fun SimplePlan(group: BlockGroup, onStep: (StepField, Int) -> Unit) {
+  StepRow(
+    value = formatClock(group.blocks[0].seconds.toLong()),
+    label = "run",
+    dot = StrideColors.Run,
+    field = StepField.RunSeconds,
+    names = "Decrease run time" to "Increase run time",
+    onStep = onStep,
+  )
+  StepRow(
+    value = formatClock(group.blocks[1].seconds.toLong()),
+    label = "walk",
+    dot = StrideColors.Walk,
+    field = StepField.WalkSeconds,
+    names = "Decrease walk time" to "Increase walk time",
+    onStep = onStep,
+  )
+  StepRow(value = "${group.loops}", label = "loops", field = StepField.Loops, names = "Fewer loops" to "More loops", onStep = onStep)
+}
+
+private const val MAX_GROUP_LINES = 3
+private const val MAX_BLOCKS_PER_LINE = 4
+
+/** One line per group (up to three), then the blocks' total and the way into the editor. */
+@Composable
+private fun CustomPlan(groups: List<BlockGroup>, onEdit: () -> Unit) {
+  Column(Modifier.padding(top = 4.dp)) {
+    for (g in groups.take(MAX_GROUP_LINES)) GroupLine(g)
+    val hidden = groups.size - MAX_GROUP_LINES
+    if (hidden > 0) {
+      Text(
+        "+ $hidden more ${if (hidden == 1) "group" else "groups"}",
+        style = StrideType.Caption,
+        color = StrideColors.Muted,
+        modifier = Modifier.height(28.dp).padding(start = 52.dp),
+      )
+    }
+  }
   Row(
     Modifier.fillMaxWidth().height(60.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(16.dp),
   ) {
-    Column(Modifier.weight(1f)) {
-      Text(formatClock(config.groups.blockSeconds().toLong()), style = StrideType.Value, color = StrideColors.Ink)
-      Text(
-        "custom blocks, $groups ${if (groups == 1) "group" else "groups"}",
-        style = StrideType.Caption,
-        color = StrideColors.Muted,
-      )
+    Text(
+      "${formatClock(groups.blockSeconds().toLong())} of blocks, ${groups.size} ${if (groups.size == 1) "group" else "groups"}",
+      style = StrideType.Caption,
+      color = StrideColors.Muted,
+      modifier = Modifier.weight(1f),
+    )
+    SoftButton(onClick = onEdit, modifier = Modifier.width(128.dp)) {
+      Text("edit blocks", style = StrideType.Phase, color = StrideColors.Ink)
     }
-    SoftButton(onClick = onEdit, modifier = Modifier.width(96.dp).semantics { contentDescription = "Edit blocks" }) {
-      Text("edit", style = StrideType.Phase, color = StrideColors.Ink)
+  }
+}
+
+@Composable
+private fun GroupLine(group: BlockGroup) {
+  val total = formatClock(group.loops.toLong() * group.loopSeconds)
+  val spoken =
+    "${group.loops} ${if (group.loops == 1) "loop" else "loops"} of " +
+      group.blocks.joinToString(", ") { "${it.type.label} ${formatClock(it.seconds.toLong())}" } +
+      ", $total"
+  Row(
+    Modifier.fillMaxWidth().height(40.dp).clearAndSetSemantics { contentDescription = spoken },
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Text("${group.loops}×", style = StrideType.GroupLoops, color = StrideColors.Ink, modifier = Modifier.width(40.dp))
+    Row(
+      Modifier.weight(1f),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      for (b in group.blocks.take(MAX_BLOCKS_PER_LINE)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+          Dot(if (b.type == BlockType.Run) StrideColors.Run else StrideColors.Walk)
+          Text(formatClock(b.seconds.toLong()), style = StrideType.Caption, color = StrideColors.Ink, maxLines = 1)
+        }
+      }
+      val more = group.blocks.size - MAX_BLOCKS_PER_LINE
+      if (more > 0) Text("+$more", style = StrideType.Caption, color = StrideColors.Muted, maxLines = 1, overflow = TextOverflow.Clip)
     }
+    Text(total, style = StrideType.Caption, color = StrideColors.Muted)
+  }
+}
+
+/** A collapsed section: its title, a summary of its values, and a caret that turns when open. */
+@Composable
+private fun Disclosure(title: String, summary: String, open: Boolean, onToggle: () -> Unit) {
+  val turn by animateFloatAsState(if (open) 180f else 0f, label = "caret")
+  Row(
+    Modifier.fillMaxWidth()
+      .height(56.dp)
+      .clickable(role = Role.Button, onClick = onToggle)
+      .semantics { stateDescription = if (open) "expanded" else "collapsed" },
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Text(title, style = StrideType.Label, color = StrideColors.Ink, modifier = Modifier.weight(1f))
+    Text(summary, style = StrideType.Caption, color = StrideColors.Muted)
+    GlyphIcon(Glyph.Chevron, StrideColors.Muted, 18.dp, Modifier.rotate(turn))
   }
 }
 
@@ -250,7 +371,8 @@ private fun StepRow(
   value: String,
   label: String,
   field: StepField,
-  name: String,
+  /** Descriptions of the - and + buttons. */
+  names: Pair<String, String>,
   onStep: (StepField, Int) -> Unit,
   dot: Color? = null,
   toggle: ToggleState? = null,
@@ -274,8 +396,8 @@ private fun StepRow(
       StrideSwitch(checked = toggle.on, description = toggle.description, onCheckedChange = { onToggle(toggle.field) })
     }
     Row(Modifier.alpha(dim), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      StepButton(Glyph.Minus, "Decrease $name", enabled, onClick = { onStep(field, -1) })
-      StepButton(Glyph.Plus, "Increase $name", enabled, onClick = { onStep(field, +1) })
+      StepButton(Glyph.Minus, names.first, enabled, onClick = { onStep(field, -1) })
+      StepButton(Glyph.Plus, names.second, enabled, onClick = { onStep(field, +1) })
     }
   }
 }
@@ -288,7 +410,7 @@ private fun RowDivider() {
 @Preview(widthDp = 412, heightDp = 915)
 @Composable
 private fun SetupPreview() {
-  StrideTheme { SetupContent(WorkoutConfig(), onStep = { _, _ -> }, onToggle = {}, navigation = SetupNavigation()) }
+  StrideTheme { SetupContent(WorkoutConfig(), SetupActions(), SetupNavigation(), warmUpOpenAtFirst = true) }
 }
 
 @Preview(widthDp = 412, heightDp = 915)
@@ -300,6 +422,6 @@ private fun SetupCustomPreview() {
       BlockGroup(4, 2, listOf(Block(5, BlockType.Run, 180), Block(6, BlockType.Walk, 180))),
     )
   StrideTheme {
-    SetupContent(WorkoutConfig(groups = groups), onStep = { _, _ -> }, onToggle = {}, navigation = SetupNavigation())
+    SetupContent(WorkoutConfig(mode = PlanMode.Custom, customPlan = groups), SetupActions(), SetupNavigation())
   }
 }

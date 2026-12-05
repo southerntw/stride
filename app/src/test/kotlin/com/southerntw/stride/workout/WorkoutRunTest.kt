@@ -33,7 +33,7 @@ class WorkoutRunTest {
 
   @Test
   fun runSegmentsBuzzTwiceAndEverythingElseOnce() {
-    val r = run(WorkoutConfig(groups = simpleGroups(loops = 1)))
+    val r = run(WorkoutConfig(simplePlan = simpleGroups(loops = 1).single()))
     fun buzzes(update: RunUpdate?) = update!!.cues.filterIsInstance<Cue.Buzz>()
     assertEquals(listOf(Cue.Buzz(1)), buzzes(r.tick())) // warm-up
     assertEquals(listOf(Cue.Buzz(2)), buzzes(r.skip())) // run
@@ -121,7 +121,7 @@ class WorkoutRunTest {
       run(
         WorkoutConfig(
           warmUpEnabled = false,
-          groups = simpleGroups(runSeconds = 121, walkSeconds = 45, loops = 1),
+          simplePlan = simpleGroups(runSeconds = 121, walkSeconds = 45, loops = 1).single(),
           coolDownMinutes = 3,
           runMetronome = false,
           walkMetronome = false,
@@ -134,7 +134,7 @@ class WorkoutRunTest {
   }
 
   private val oneShortLoop =
-    WorkoutConfig(warmUpEnabled = false, coolDownEnabled = false, groups = simpleGroups(15, 15, loops = 1))
+    WorkoutConfig(warmUpEnabled = false, coolDownEnabled = false, simplePlan = simpleGroups(15, 15, loops = 1).single())
 
   @Test
   fun finishingSaysTheFinishPhraseThenFinishes() {

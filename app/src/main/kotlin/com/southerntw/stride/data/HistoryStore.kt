@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.serialization.json.decodeFromJsonElement
 
 /** The workout records the runner has kept. */
 interface HistoryStore {
@@ -44,7 +45,8 @@ class FileHistoryStore private constructor(file: File) : HistoryStore {
 
   private fun read(): List<WorkoutRecord> =
     try {
-      StoredJson.decodeFromString(file.readFully().decodeToString())
+      val stored = StoredJson.parseToJsonElement(file.readFully().decodeToString())
+      StoredJson.decodeFromJsonElement<List<WorkoutRecord>>(migrateHistory(stored))
     } catch (_: FileNotFoundException) {
       emptyList()
     } catch (_: IllegalArgumentException) {

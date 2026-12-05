@@ -31,6 +31,10 @@ object StrideType {
   val Phase = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp)
   /** Body weight medium, e.g. a group's loop count or a plan line. */
   val BodyStrong = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 22.sp)
+  /** A disclosure row's title and the selected option of a segmented control. */
+  val Label = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 20.sp)
+  /** A group's loop count on setup, e.g. "3×". */
+  val GroupLoops = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Medium, fontSize = 17.sp, lineHeight = 22.sp)
   /** Minute marks under a strip. */
   val Tick = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Normal, fontSize = 11.sp, lineHeight = 18.sp)
   /** Loop counts under the timer's group brackets. */

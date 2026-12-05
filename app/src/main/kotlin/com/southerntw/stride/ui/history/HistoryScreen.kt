@@ -133,10 +133,10 @@ private fun HistoryPreview() {
   val records =
     listOf(
       WorkoutRecord(1, now - 3_600_000, WorkoutConfig()),
-      WorkoutRecord(2, now - 2 * day, WorkoutConfig(groups = simpleGroups(90, 90, 3))),
+      WorkoutRecord(2, now - 2 * day, WorkoutConfig(simplePlan = simpleGroups(90, 90, 3).single())),
       WorkoutRecord(3, now - 4 * day, WorkoutConfig(), stoppedAtSeconds = 850),
       WorkoutRecord(4, now - 7 * day, WorkoutConfig()),
-      WorkoutRecord(5, now - 9 * day, WorkoutConfig(groups = simpleGroups(60, 90, 8), coolDownEnabled = false)),
+      WorkoutRecord(5, now - 9 * day, WorkoutConfig(simplePlan = simpleGroups(60, 90, 8).single(), coolDownEnabled = false)),
     )
   StrideTheme { HistoryContent(History.weeks(records, Instant.ofEpochMilli(now), ZoneId.of("UTC")), onBack = {}, onOpen = {}) }
 }

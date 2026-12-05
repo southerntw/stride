@@ -52,6 +52,7 @@ import com.southerntw.stride.workout.ActiveWorkout
 import com.southerntw.stride.workout.Block
 import com.southerntw.stride.workout.BlockGroup
 import com.southerntw.stride.workout.BlockType
+import com.southerntw.stride.workout.PlanMode
 import com.southerntw.stride.workout.WorkoutConfig
 import com.southerntw.stride.workout.WorkoutDisplay
 import com.southerntw.stride.workout.WorkoutPlan
@@ -263,7 +264,7 @@ private fun TimerPreview() {
       BlockGroup(1, 3, listOf(Block(2, BlockType.Run, 90), Block(3, BlockType.Walk, 90))),
       BlockGroup(4, 2, listOf(Block(5, BlockType.Run, 180), Block(6, BlockType.Walk, 180))),
     )
-  val plan = WorkoutPlan.from(WorkoutConfig(groups = groups))
+  val plan = WorkoutPlan.from(WorkoutConfig(mode = PlanMode.Custom, customPlan = groups))
   val workout = ActiveWorkout(plan, positionMs = 525_000L, isPaused = false, isFinished = false)
   StrideTheme { TimerContent(workout, workout.display(), movingFigure = true, actions = TimerActions()) }
 }
