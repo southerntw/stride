@@ -22,10 +22,19 @@ object StrideType {
   /** Total time on the setup screen. */
   val Total = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Medium, fontSize = 72.sp, lineHeight = 80.sp, letterSpacing = (-2).sp)
 
+  /** Total time in the block editor. */
+  val EditorTotal = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Medium, fontSize = 56.sp, lineHeight = 64.sp, letterSpacing = (-1.5).sp)
+
   val Value = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 26.sp)
   val Body = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 22.sp)
   val Caption = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp)
   val Phase = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp)
+  /** Body weight medium, e.g. a group's loop count or a plan line. */
+  val BodyStrong = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 22.sp)
+  /** Minute marks under a strip. */
+  val Tick = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Normal, fontSize = 11.sp, lineHeight = 18.sp)
+  /** Loop counts under the timer's group brackets. */
+  val Bracket = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 18.sp)
   val Button = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 20.sp)
 }
 

@@ -33,7 +33,7 @@ class WorkoutRunTest {
 
   @Test
   fun runSegmentsBuzzTwiceAndEverythingElseOnce() {
-    val r = run(WorkoutConfig(loops = 1))
+    val r = run(WorkoutConfig(groups = simpleGroups(loops = 1)))
     fun buzzes(update: RunUpdate?) = update!!.cues.filterIsInstance<Cue.Buzz>()
     assertEquals(listOf(Cue.Buzz(1)), buzzes(r.tick())) // warm-up
     assertEquals(listOf(Cue.Buzz(2)), buzzes(r.skip())) // run
@@ -121,9 +121,7 @@ class WorkoutRunTest {
       run(
         WorkoutConfig(
           warmUpEnabled = false,
-          runSeconds = 121,
-          walkSeconds = 45,
-          loops = 1,
+          groups = simpleGroups(runSeconds = 121, walkSeconds = 45, loops = 1),
           coolDownMinutes = 3,
           runMetronome = false,
           walkMetronome = false,
@@ -135,9 +133,12 @@ class WorkoutRunTest {
     assertEquals(listOf(Cue.Say("Cool down for 3 minutes")), said(r.skip()))
   }
 
+  private val oneShortLoop =
+    WorkoutConfig(warmUpEnabled = false, coolDownEnabled = false, groups = simpleGroups(15, 15, loops = 1))
+
   @Test
   fun finishingSaysTheFinishPhraseThenFinishes() {
-    val r = run(WorkoutConfig(warmUpEnabled = false, coolDownEnabled = false, loops = 1, runSeconds = 15, walkSeconds = 15))
+    val r = run(oneShortLoop)
     r.tick()
     val update = r.tickAt(30_000)!!
     assertEquals(listOf(Cue.Buzz(3), Cue.Say("Workout complete, great job."), Cue.Finished), update.cues)
@@ -147,7 +148,7 @@ class WorkoutRunTest {
 
   @Test
   fun aFinishedRunIgnoresEverything() {
-    val r = run(WorkoutConfig(warmUpEnabled = false, coolDownEnabled = false, loops = 1, runSeconds = 15, walkSeconds = 15))
+    val r = run(oneShortLoop)
     r.tick()
     r.tickAt(30_000)
     assertNull(r.tick())
@@ -158,7 +159,7 @@ class WorkoutRunTest {
 
   @Test
   fun skippingTheLastSegmentFinishes() {
-    val r = run(WorkoutConfig(warmUpEnabled = false, coolDownEnabled = false, loops = 1, runSeconds = 15, walkSeconds = 15))
+    val r = run(oneShortLoop)
     r.tick()
     r.skip()
     val update = r.skip()!!

@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.southerntw.stride.ui.theme.StrideColors
 
-enum class Glyph { Minus, Plus, Pause, Play, Check, Back, Settings }
+enum class Glyph { Minus, Plus, Pause, Play, Check, Back, Settings, History, Forward, Grip, Up, Down }
 
 /** Line/fill icons drawn to match the design's 24-unit SVGs. */
 @Composable
@@ -42,6 +42,16 @@ fun GlyphIcon(glyph: Glyph, color: Color, size: Dp, modifier: Modifier = Modifie
   Canvas(modifier.size(size)) {
     val u = this.size.width / 24f
     val stroke = Stroke(width = 2 * u, cap = StrokeCap.Round)
+    val joined = Stroke(width = 2 * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
+      drawLine(color, Offset(x1 * u, y1 * u), Offset(x2 * u, y2 * u), stroke.width, StrokeCap.Round)
+    fun polyline(vararg points: Float) {
+      val path = Path().apply {
+        moveTo(points[0] * u, points[1] * u)
+        for (i in 2 until points.size step 2) lineTo(points[i] * u, points[i + 1] * u)
+      }
+      drawPath(path, color, style = joined)
+    }
     when (glyph) {
       Glyph.Minus -> drawLine(color, Offset(5 * u, 12 * u), Offset(19 * u, 12 * u), stroke.width, StrokeCap.Round)
       Glyph.Plus -> {
@@ -79,19 +89,37 @@ fun GlyphIcon(glyph: Glyph, color: Color, size: Dp, modifier: Modifier = Modifie
         }
         drawPath(path, color, style = Stroke(width = 2 * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
       }
-      // Three sliders: a stroke per track segment, a short crossbar per knob.
+      // Two sliders, each with a ring for its knob.
       Glyph.Settings -> {
-        fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
-          drawLine(color, Offset(x1 * u, y1 * u), Offset(x2 * u, y2 * u), stroke.width, StrokeCap.Round)
-        line(4f, 21f, 4f, 14f)
-        line(4f, 10f, 4f, 3f)
-        line(12f, 21f, 12f, 12f)
-        line(12f, 8f, 12f, 3f)
-        line(20f, 21f, 20f, 16f)
-        line(20f, 12f, 20f, 3f)
-        line(1f, 14f, 7f, 14f)
-        line(9f, 8f, 15f, 8f)
-        line(17f, 16f, 23f, 16f)
+        line(4f, 7f, 14f, 7f)
+        line(18f, 7f, 20f, 7f)
+        line(4f, 17f, 6f, 17f)
+        line(10f, 17f, 20f, 17f)
+        drawCircle(color, 2 * u, Offset(16 * u, 7 * u), style = stroke)
+        drawCircle(color, 2 * u, Offset(8 * u, 17 * u), style = stroke)
+      }
+      // A clock with an arrow running backwards round it.
+      Glyph.History -> {
+        drawArc(color, 180f, -314f, false, Offset(3.5f * u, 3.5f * u), Size(17 * u, 17 * u), style = joined)
+        line(6.1f, 5.9f, 3.5f, 8.4f)
+        polyline(3.5f, 4f, 3.5f, 8.4f, 7.9f, 8.4f)
+        polyline(12f, 7.5f, 12f, 12f, 15f, 14f)
+      }
+      Glyph.Forward -> {
+        line(5f, 12f, 19f, 12f)
+        polyline(13f, 6f, 19f, 12f, 13f, 18f)
+      }
+      Glyph.Grip -> {
+        line(5f, 9f, 19f, 9f)
+        line(5f, 15f, 19f, 15f)
+      }
+      Glyph.Up -> {
+        line(12f, 19f, 12f, 5f)
+        polyline(6f, 11f, 12f, 5f, 18f, 11f)
+      }
+      Glyph.Down -> {
+        line(12f, 5f, 12f, 19f)
+        polyline(6f, 13f, 12f, 19f, 18f, 13f)
       }
     }
   }
@@ -130,7 +158,13 @@ fun StepButton(
 
 /** A bare 44dp icon button, as in the screen headers. */
 @Composable
-fun HeaderButton(glyph: Glyph, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun HeaderButton(
+  glyph: Glyph,
+  description: String,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  tint: Color = StrideColors.Ink,
+) {
   Box(
     modifier
       .size(44.dp)
@@ -139,7 +173,7 @@ fun HeaderButton(glyph: Glyph, description: String, onClick: () -> Unit, modifie
       .semantics { contentDescription = description },
     contentAlignment = Alignment.Center,
   ) {
-    GlyphIcon(glyph, StrideColors.Ink, 22.dp)
+    GlyphIcon(glyph, tint, 22.dp)
   }
 }
 

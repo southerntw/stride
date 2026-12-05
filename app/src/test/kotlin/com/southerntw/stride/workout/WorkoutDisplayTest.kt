@@ -7,7 +7,19 @@ import org.junit.Test
 class WorkoutDisplayTest {
   private val plan = WorkoutPlan.from(WorkoutConfig()) // 5:00 warm-up, 8 x (1:00 run + 1:00 walk), 5:00 cool-down
 
-  private fun at(ms: Long) = ActiveWorkout(plan, ms, isPaused = false, isFinished = false).display()
+  private fun at(ms: Long, p: WorkoutPlan = plan) = ActiveWorkout(p, ms, isPaused = false, isFinished = false).display()
+
+  /** 5:00 warm-up, 3 x (run 1:30, walk 1:30), 2 x (run 3:00, walk 3:00), 5:00 cool-down. */
+  private val twoGroups =
+    WorkoutPlan.from(
+      WorkoutConfig(
+        groups =
+          listOf(
+            BlockGroup(1, 3, listOf(Block(2, BlockType.Run, 90), Block(3, BlockType.Walk, 90))),
+            BlockGroup(4, 2, listOf(Block(5, BlockType.Run, 180), Block(6, BlockType.Walk, 180))),
+          )
+      )
+    )
 
   @Test
   fun warmUpShowsLoopsAhead() {
@@ -19,7 +31,7 @@ class WorkoutDisplayTest {
     assertEquals("8 loops ahead", d.loopText)
     assertEquals("1:36", d.elapsed)
     assertEquals("24:24", d.remaining)
-    assertTrue(d.loopMarks.all { it == LoopMark.Ahead })
+    assertEquals(-1, d.group)
   }
 
   @Test
@@ -31,8 +43,16 @@ class WorkoutDisplayTest {
     assertEquals("170", d.spm)
     assertEquals("loop 3 of 8", d.loopText)
     assertEquals("16:42", d.remaining)
-    assertEquals(listOf(LoopMark.Done, LoopMark.Done, LoopMark.Current), d.loopMarks.take(3))
-    assertEquals(LoopMark.Ahead, d.loopMarks[3])
+    assertEquals(170, d.cadence)
+  }
+
+  @Test
+  fun withSeveralGroupsTheCaptionNamesTheGroup() {
+    assertEquals("group 1 of 2, loop 2 of 3", at(5 * 60_000L + 200_000, twoGroups).loopText)
+    val second = at(5 * 60_000L + 540_000 + 400_000, twoGroups)
+    assertEquals("group 2 of 2, loop 2 of 2", second.loopText)
+    assertEquals(1, second.group)
+    assertEquals("5 loops ahead", at(0, twoGroups).loopText)
   }
 
   @Test
@@ -42,7 +62,14 @@ class WorkoutDisplayTest {
     assertEquals("4:10", d.time)
     assertEquals("finish", d.next)
     assertEquals("8 loops done", d.loopText)
-    assertTrue(d.loopMarks.all { it == LoopMark.Done })
+  }
+
+  @Test
+  fun theFigureKeepsAPaceWithTheMetronomeOff() {
+    val quiet = WorkoutPlan.from(WorkoutConfig(runMetronome = false, walkMetronome = false))
+    assertEquals(105, at(0, quiet).cadence)
+    assertEquals(170, at(300_000, quiet).cadence)
+    assertEquals(120, at(360_000, quiet).cadence)
   }
 
   @Test

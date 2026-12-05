@@ -15,4 +15,16 @@ object StrideColors {
   val Run = Color(0xFF0B57D0)
   val Walk = Color(0xFFB06000)
   val OnInk = Color(0xFFFFFFFF)
+
+  /** Warm-up and cool-down in the strip. */
+  val Rest = Color(0xFF8A8693)
+  val TickLine = Color(0xFFCFCCD8)
+  /** Outline of a group card and the dragged block. */
+  val Outline = Color(0xFFDAD7E3)
+  /** A group bracket under the timer's strip when the runner isn't in it. */
+  val BracketIdle = Color(0xFFB5B1C0)
+  /** The far arm and leg of the timer's figure. */
+  val FigureFar = Color(0xFFA7A3B2)
+  val RowPressed = Color(0xFFF1EFF6)
+  val Surface = Color(0xFFFFFFFF)
 }

@@ -2,22 +2,46 @@ package com.southerntw.stride.workout
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkoutConfigTest {
   @Test
   fun stepsByFieldIncrement() {
     val c = WorkoutConfig()
-    assertEquals(75, c.stepped(StepField.RunSeconds, +1).runSeconds)
+    assertEquals(75, c.stepped(StepField.RunSeconds, +1).valueOf(StepField.RunSeconds))
     assertEquals(165, c.stepped(StepField.RunSpm, -1).runSpm)
     assertEquals(9, c.stepped(StepField.Loops, +1).loops)
   }
 
   @Test
   fun stepsAreClampedToBounds() {
-    assertEquals(15, WorkoutConfig(walkSeconds = 15).stepped(StepField.WalkSeconds, -1).walkSeconds)
-    assertEquals(99, WorkoutConfig(loops = 99).stepped(StepField.Loops, +1).loops)
+    val shortWalk = WorkoutConfig(groups = simpleGroups(walkSeconds = 15))
+    assertEquals(15, shortWalk.stepped(StepField.WalkSeconds, -1).valueOf(StepField.WalkSeconds))
+    assertEquals(99, WorkoutConfig(groups = simpleGroups(loops = 99)).stepped(StepField.Loops, +1).loops)
     assertEquals(220, WorkoutConfig(walkSpm = 220).stepped(StepField.WalkSpm, +1).walkSpm)
+  }
+
+  @Test
+  fun setupStepsLeaveCustomBlocksAlone() {
+    val custom = WorkoutConfig(groups = simpleGroups() + simpleGroups())
+    assertNull(custom.simple)
+    assertEquals(custom, custom.stepped(StepField.RunSeconds, +1))
+    assertEquals(custom, custom.stepped(StepField.Loops, +1))
+  }
+
+  @Test
+  fun simpleIsOneGroupOfARunThenAWalk() {
+    assertTrue(simpleGroups().isSimple())
+    assertFalse(listOf(BlockGroup(1, 2, listOf(Block(2, BlockType.Walk, 60), Block(3, BlockType.Run, 60)))).isSimple())
+    assertFalse(listOf(BlockGroup(1, 2, listOf(Block(2, BlockType.Run, 60)))).isSimple())
+  }
+
+  @Test
+  fun formatsLongClockWithHours() {
+    assertEquals("59:59", formatLongClock(3599))
+    assertEquals("1:12:00", formatLongClock(4320))
   }
 
   @Test

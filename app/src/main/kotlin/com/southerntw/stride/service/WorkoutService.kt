@@ -17,13 +17,18 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.southerntw.stride.MainActivity
 import com.southerntw.stride.R
+import com.southerntw.stride.data.FileHistoryStore
+import com.southerntw.stride.data.SharedPrefsAppSettingsStore
 import com.southerntw.stride.data.SharedPrefsCueSettingsStore
+import com.southerntw.stride.data.StoredJson
 import com.southerntw.stride.workout.ActiveWorkout
 import com.southerntw.stride.workout.Cue
 import com.southerntw.stride.workout.RunUpdate
 import com.southerntw.stride.workout.WorkoutConfig
+import com.southerntw.stride.workout.WorkoutRecord
 import com.southerntw.stride.workout.WorkoutRun
 import com.southerntw.stride.workout.WorkoutSession
+import com.southerntw.stride.workout.WorkoutState
 import com.southerntw.stride.workout.display
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -35,7 +40,8 @@ import kotlinx.coroutines.launch
 /**
  * Foreground service that hosts a [WorkoutRun] with the screen off or the app in the background.
  * It ticks the run and carries out its cues on the metronome and the voice coach; the run itself
- * decides what happens when.
+ * decides what happens when. When the run finishes or is stopped, it hands a [WorkoutRecord] to
+ * history and to the summary screen.
  */
 class WorkoutService : Service() {
   private val scope = MainScope()
@@ -46,6 +52,11 @@ class WorkoutService : Service() {
   private var tickJob: Job? = null
   private var wakeLock: PowerManager.WakeLock? = null
 
+  /** What is being run, since when (epoch ms), and where it last was: for the record. */
+  private var config: WorkoutConfig? = null
+  private var startedAt = 0L
+  private var lastWorkout: ActiveWorkout? = null
+
   /** True once the run has finished and the service is waiting for the voice to go quiet. */
   private var finishing = false
   private var lastNotified: Pair<String, Boolean>? = null
@@ -54,7 +65,7 @@ class WorkoutService : Service() {
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     when (intent?.action) {
-      ACTION_START -> start(intent.toConfig())
+      ACTION_START -> intent.toConfig()?.let(::start)
       ACTION_PAUSE -> carryOut(run?.pause())
       ACTION_RESUME -> carryOut(run?.resume())
       ACTION_SKIP -> carryOut(run?.skip())
@@ -87,6 +98,9 @@ class WorkoutService : Service() {
 
     val newRun = WorkoutRun(config, SystemClock::elapsedRealtime)
     run = newRun
+    this.config = config
+    startedAt = System.currentTimeMillis()
+    lastWorkout = null
     val first = checkNotNull(newRun.tick())
     WorkoutSession.update(first.workout)
     ServiceCompat.startForeground(
@@ -127,6 +141,7 @@ class WorkoutService : Service() {
   }
 
   private fun finish() {
+    record()
     finishing = true
     tickJob?.cancel()
     metronome?.stop()
@@ -142,9 +157,20 @@ class WorkoutService : Service() {
     stopSelf()
   }
 
+  /** Hands the run's record to history (if the settings keep it) and to the summary screen. */
+  private fun record() {
+    val c = config ?: return
+    val workout = lastWorkout ?: return
+    val record = WorkoutRecord.of(c, startedAt, workout)
+    val kept = SharedPrefsAppSettingsStore(this).load().history.keeps(record)
+    if (kept) FileHistoryStore.get(this).put(record)
+    WorkoutSession.end(record, kept)
+    config = null
+  }
+
   private fun stopWorkout() {
+    if (run != null && !finishing) record() else if (!finishing) WorkoutSession.clear()
     teardown()
-    WorkoutSession.clear()
     ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
     stopSelf()
   }
@@ -171,7 +197,9 @@ class WorkoutService : Service() {
   }
 
   private fun publish(workout: ActiveWorkout) {
-    WorkoutSession.update(workout)
+    lastWorkout = workout
+    // Once finished, the summary takes over the screen.
+    if (!workout.isFinished) WorkoutSession.update(workout)
     val display = workout.display()
     val key = display.time to display.isPaused
     if (key != lastNotified && !workout.isFinished) {
@@ -250,16 +278,9 @@ class WorkoutService : Service() {
 
     fun skip(context: Context) = send(context, ACTION_SKIP)
 
-    /** Stops a running workout, or dismisses a finished one. */
+    /** Stops a running workout; the service records it and shows its summary. */
     fun stop(context: Context) {
-      val workout = WorkoutSession.state.value
-      if (workout == null || workout.isFinished) {
-        // The service has already stopped itself (or is just finishing its last words).
-        WorkoutSession.clear()
-      } else {
-        // The service clears the session itself, so a late tick can't bring the timer back.
-        send(context, ACTION_STOP)
-      }
+      if (WorkoutSession.state.value is WorkoutState.Running) send(context, ACTION_STOP)
     }
 
     private fun send(context: Context, action: String) {
@@ -269,34 +290,15 @@ class WorkoutService : Service() {
     private fun intent(context: Context, action: String) =
       Intent(context, WorkoutService::class.java).setAction(action)
 
-    private fun Intent.putConfig(c: WorkoutConfig): Intent =
-      putExtra("run", c.runSeconds)
-        .putExtra("walk", c.walkSeconds)
-        .putExtra("loops", c.loops)
-        .putExtra("warm", c.warmUpMinutes)
-        .putExtra("warmOn", c.warmUpEnabled)
-        .putExtra("cool", c.coolDownMinutes)
-        .putExtra("coolOn", c.coolDownEnabled)
-        .putExtra("runSpm", c.runSpm)
-        .putExtra("runMet", c.runMetronome)
-        .putExtra("walkSpm", c.walkSpm)
-        .putExtra("walkMet", c.walkMetronome)
+    private fun Intent.putConfig(c: WorkoutConfig): Intent = putExtra("config", StoredJson.encodeToString(c))
 
-    private fun Intent.toConfig(): WorkoutConfig {
-      val d = WorkoutConfig()
-      return WorkoutConfig(
-        runSeconds = getIntExtra("run", d.runSeconds),
-        walkSeconds = getIntExtra("walk", d.walkSeconds),
-        loops = getIntExtra("loops", d.loops),
-        warmUpMinutes = getIntExtra("warm", d.warmUpMinutes),
-        warmUpEnabled = getBooleanExtra("warmOn", d.warmUpEnabled),
-        coolDownMinutes = getIntExtra("cool", d.coolDownMinutes),
-        coolDownEnabled = getBooleanExtra("coolOn", d.coolDownEnabled),
-        runSpm = getIntExtra("runSpm", d.runSpm),
-        runMetronome = getBooleanExtra("runMet", d.runMetronome),
-        walkSpm = getIntExtra("walkSpm", d.walkSpm),
-        walkMetronome = getBooleanExtra("walkMet", d.walkMetronome),
-      )
-    }
+    private fun Intent.toConfig(): WorkoutConfig? =
+      getStringExtra("config")?.let {
+        try {
+          StoredJson.decodeFromString<WorkoutConfig>(it)
+        } catch (_: IllegalArgumentException) {
+          null
+        }
+      }
   }
 }

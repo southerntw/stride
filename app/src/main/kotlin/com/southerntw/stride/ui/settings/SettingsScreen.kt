@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.southerntw.stride.data.SharedPrefsAppSettingsStore
 import com.southerntw.stride.data.SharedPrefsCueSettingsStore
 import com.southerntw.stride.service.VoicePreview
 import com.southerntw.stride.ui.components.Glyph
@@ -48,6 +49,7 @@ import com.southerntw.stride.ui.theme.StrideColors
 import com.southerntw.stride.ui.theme.StrideTheme
 import com.southerntw.stride.ui.theme.StrideType
 import com.southerntw.stride.workout.CueSettings
+import com.southerntw.stride.workout.HistorySettings
 import com.southerntw.stride.workout.NarratorVoice
 import com.southerntw.stride.workout.VoiceMenu
 import com.southerntw.stride.workout.VoiceOption
@@ -58,7 +60,7 @@ import kotlin.math.roundToInt
 fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
   val appContext = LocalContext.current.applicationContext
   val viewModel: SettingsViewModel = viewModel {
-    SettingsViewModel(SharedPrefsCueSettingsStore(appContext), VoicePreview(appContext))
+    SettingsViewModel(SharedPrefsCueSettingsStore(appContext), SharedPrefsAppSettingsStore(appContext), VoicePreview(appContext))
   }
   val state by viewModel.state.collectAsStateWithLifecycle()
   SettingsContent(
@@ -73,6 +75,9 @@ fun SettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         onOfflineOnly = viewModel::toggleOfflineOnly,
         onSpeechRate = viewModel::stepSpeechRate,
         onVibrate = viewModel::toggleVibrate,
+        onMovingFigure = viewModel::toggleMovingFigure,
+        onKeepStopped = viewModel::toggleKeepStopped,
+        onShortestStopped = viewModel::stepShortestStopped,
       ),
     modifier = modifier,
   )
@@ -87,6 +92,9 @@ internal class SettingsActions(
   val onOfflineOnly: () -> Unit = {},
   val onSpeechRate: (Int) -> Unit = {},
   val onVibrate: () -> Unit = {},
+  val onMovingFigure: () -> Unit = {},
+  val onKeepStopped: () -> Unit = {},
+  val onShortestStopped: (Int) -> Unit = {},
 )
 
 @Composable
@@ -132,6 +140,69 @@ internal fun SettingsContent(state: SettingsUiState, actions: SettingsActions, m
         description = "Vibrate on changes",
         onToggle = actions.onVibrate,
       )
+
+      Divider(top = 6.dp, bottom = 6.dp)
+
+      SectionLabel("timer")
+      SwitchRow(
+        title = "moving figure",
+        caption = "runs and walks along with you",
+        checked = state.app.movingFigure,
+        description = "Moving figure",
+        onToggle = actions.onMovingFigure,
+      )
+
+      Divider(top = 6.dp, bottom = 6.dp)
+
+      HistorySection(state.app.history, actions)
+    }
+  }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+  Text(
+    text,
+    style = StrideType.Caption,
+    color = StrideColors.Muted,
+    modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+  )
+}
+
+@Composable
+private fun HistorySection(history: HistorySettings, actions: SettingsActions) {
+  SectionLabel("history")
+  SwitchRow(
+    title = "keep stopped sessions",
+    caption = "saves runs you end early",
+    checked = history.keepStopped,
+    description = "Keep stopped sessions",
+    onToggle = actions.onKeepStopped,
+  )
+  if (history.keepStopped) {
+    Row(
+      Modifier.fillMaxWidth().heightIn(min = 60.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+      Column(Modifier.weight(1f)) {
+        Text("${history.shortestStoppedMinutes} min", style = StrideType.Value, color = StrideColors.Ink)
+        Text("shortest stopped session to keep", style = StrideType.Caption, color = StrideColors.Muted)
+      }
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StepButton(
+          Glyph.Minus,
+          "Shorter",
+          enabled = history.shortestStoppedMinutes > HistorySettings.MIN_MINUTES,
+          onClick = { actions.onShortestStopped(-1) },
+        )
+        StepButton(
+          Glyph.Plus,
+          "Longer",
+          enabled = history.shortestStoppedMinutes < HistorySettings.MAX_MINUTES,
+          onClick = { actions.onShortestStopped(+1) },
+        )
+      }
     }
   }
 }
